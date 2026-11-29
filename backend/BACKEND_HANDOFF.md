@@ -1,10 +1,10 @@
-# Backend ownership and Supabase setup
+﻿# Backend ownership and Supabase setup
 
 Status: our backend foundation is implemented. On 2026-11-07, the user supplied successful Supabase `migration:status` output: all five migrations completed in batch 1, including the application-table security migration. TLS is configured using the downloaded certificate. Local validation covers ten functional tests, including public-channel discovery, plus lint and the production build. A live smoke test against the user's running API passed 29 HTTP checks plus response assertions: signup, login/logout, authentication, unique channel names, commands, membership, private access, invitation highlighting/seen state, administrator bans/restoration, revocation, leaving and deletion. Test channels were deleted and test tokens revoked; two accounts remain (`smoke-mw6o7ysu-admin@example.com`, `smoke-mw6o7ysu-member@example.com`) because no account-delete endpoint is implemented. PostgreSQL concurrency and scheduled cleanup deployment remain to be verified. See `API.md` for endpoint contracts, testing, setup and teammate integration. The frontend now uses the real account/channel APIs by default; see ../frontend/README.md for integration behavior, verification and remaining teammate work.
 
 Both halves use AdonisJS and Lucid with Supabase-hosted PostgreSQL. The frontend calls AdonisJS. Keep application authentication in AdonisJS. Use Lucid migrations as the source of truth for application tables.
 
-This is an approximate split by effort, not by number of tables or use cases. Reference: `../data_model/logical_model.md` and the local project plan. The week 9 checkpoint requires contributions from both halves (UC1–6).
+This is an approximate split by effort, not by number of tables or use cases. Reference: `../data_model/logical_model.md` and the local project plan. The week 9 checkpoint requires contributions from both halves (UC1â€“6).
 
 ## Our half: accounts, channels, and access control
 
@@ -23,18 +23,20 @@ Owned files: database connection/environment configuration; migrations/models fo
 
 ## Teammate's half: messages and live behavior
 
-- [ ] Create `messages` and `message_mentions` migrations/models, foreign keys and history indexes.
-- [ ] Implement member-only text sending, body validation, persistence and exact-member nickname mentions (UC3/UC6).
-- [ ] Update `channels.last_message_at` in the same transaction as each saved message.
-- [ ] Implement bounded cursor pagination and missed-message catch-up (UC7), including duplicate/gap handling during live delivery.
-- [ ] Choose and document authenticated real-time transport; authorize subscriptions and delivery.
-- [ ] Broadcast persisted messages and channel/membership changes; immediately revoke live access when membership is removed or a channel disappears.
-- [ ] Implement online/DND/offline persistence and delivery behavior; offline suspends incoming live messages, resuming delivery reconciles channels and messages (UC9).
-- [ ] Add `users.status` and `users.notification_mode` through a separate additive migration, with settings endpoints (UC8/UC9).
-- [ ] Enrich member lookup with presence and publish presence changes (UC10).
-- [ ] Implement transient typing and every draft edit, clickable draft-preview support, ordering and cleanup on send/clear/disconnect (UC11).
-- [ ] Supply recipient and mention metadata for frontend notification decisions. Coordinate visibility checks, DND suppression and all/mentions preferences with the frontend owner (UC8).
-- [ ] Test unauthorized reads/writes/subscriptions, pagination, disconnect/reconnect, offline catch-up, drafts and revocation using multiple users.
+Status (2026-11-29): all items below are implemented and tested. Walkthroughs per use case and the final report are in `../docs/` (start with `../docs/REPORT.md`).
+
+- [x] Create `messages` and `message_mentions` migrations/models, foreign keys and history indexes.
+- [x] Implement member-only text sending, body validation, persistence and exact-member nickname mentions (UC3/UC6).
+- [x] Update `channels.last_message_at` in the same transaction as each saved message.
+- [x] Implement bounded cursor pagination and missed-message catch-up (UC7), including duplicate/gap handling during live delivery.
+- [x] Choose and document authenticated real-time transport; authorize subscriptions and delivery.
+- [x] Broadcast persisted messages and channel/membership changes; immediately revoke live access when membership is removed or a channel disappears.
+- [x] Implement online/DND/offline persistence and delivery behavior; offline suspends incoming live messages, resuming delivery reconciles channels and messages (UC9).
+- [x] Add `users.status` and `users.notification_mode` through a separate additive migration, with settings endpoints (UC8/UC9).
+- [x] Enrich member lookup with presence and publish presence changes (UC10).
+- [x] Implement transient typing and every draft edit, clickable draft-preview support, ordering and cleanup on send/clear/disconnect (UC11).
+- [x] Supply recipient and mention metadata for frontend notification decisions. Coordinate visibility checks, DND suppression and all/mentions preferences with the frontend owner (UC8).
+- [x] Test unauthorized reads/writes/subscriptions, pagination, disconnect/reconnect, offline catch-up, drafts and revocation using multiple users.
 
 ## Shared integration contract
 
@@ -64,6 +66,6 @@ Connection reference: https://supabase.com/docs/guides/database/connecting-to-po
 ## Final joint verification
 
 - Create all application tables in an empty development database using migrations in order.
-- Demonstrate UC1–6 together for the checkpoint; neither half alone completes it.
-- Demonstrate all UC1–11, frontend notification behavior and PWA installation for final delivery.
+- Demonstrate UC1â€“6 together for the checkpoint; neither half alone completes it.
+- Demonstrate all UC1â€“11, frontend notification behavior and PWA installation for final delivery.
 - Each teammate reviews and can explain the other half; record model changes and final architecture in submission documentation.

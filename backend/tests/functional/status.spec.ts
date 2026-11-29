@@ -1,4 +1,4 @@
-import { test } from '@japa/runner'
+﻿import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import ChannelService from '#services/channel_service'
 import MessageService from '#services/message_service'
@@ -42,12 +42,15 @@ test.group('UC9: status and preferences', (group) => {
       .json({ mode: 'mentions' })
     assert.equal(mode.body().data.notificationMode, 'mentions')
 
-    const bad = await client.patch('/api/v1/account/status').loginAs(user).json({ status: 'away' })
+    const bad = await client
+      .patch('/api/v1/account/status')
+      .loginAs(user)
+      .json({ status: 'away' } as never) // deliberately invalid
     bad.assertStatus(422)
     const badMode = await client
       .patch('/api/v1/account/notifications')
       .loginAs(user)
-      .json({ mode: 'never' })
+      .json({ mode: 'never' } as never) // deliberately invalid
     badMode.assertStatus(422)
     const anonymous = await client.patch('/api/v1/account/status').json({ status: 'dnd' })
     anonymous.assertStatus(401)

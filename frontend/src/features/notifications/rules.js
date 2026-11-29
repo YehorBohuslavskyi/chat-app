@@ -10,7 +10,8 @@ export function shouldNotify({ message, user, visible }) {
   if (user.status === 'dnd') return false
   if (message.senderId === user.id) return false
 
-  if ((user.notifications ?? 'all') === 'mentions') return mentions(message, user)
+  if ((user.notifications ?? 'all') === 'mentions')
+    return mentions(message, user)
   return true
 }
 

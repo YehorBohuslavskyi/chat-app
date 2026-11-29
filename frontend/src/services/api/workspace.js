@@ -304,13 +304,17 @@ export function createApiService({
     async incoming(cursor = null) {
       if (cursor === null) return { items: [], cursor: inboxSeq }
       return {
-        items: inbox.filter(entry => entry.seq > cursor).map(entry => entry.message),
+        items: inbox
+          .filter(entry => entry.seq > cursor)
+          .map(entry => entry.message),
         cursor: inboxSeq
       }
     },
     // UC11: current drafts of other members in a channel (for opening it).
     async drafts(id) {
-      const list = await realtime?.request('drafts:get', { channelId: Number(id) })
+      const list = await realtime?.request('drafts:get', {
+        channelId: Number(id)
+      })
       return (list || []).map(mapDraft)
     },
     // UC11: every edit of the own draft; '' = stopped typing.

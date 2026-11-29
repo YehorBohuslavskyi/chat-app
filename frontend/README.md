@@ -18,24 +18,26 @@ The old prototype is available explicitly by setting `SIDEBY_WORKSPACE_MODE=demo
 - Current channel list, public channel discovery/search (up to 50 results per query), creation and joining by name.
 - Public/private invitations, unseen invitation markers, member lists and administrator identification.
 - Ordinary leaving, administrator deletion with confirmation, `/join`, `/invite`, `/revoke`, `/kick`, `/list`, `/cancel`, `/quit`, and local `/help`.
-- API permission errors, stale-selection protection and channel/member refresh every 10 seconds while visible and when returning to the tab. This polling is temporary until the teammate's real-time transport is integrated.
+- API permission errors and stale-selection protection.
 - Account changes clear channel/message/draft/notification state. Tokens are stored in session storage; passwords are not stored.
+- Messages (UC3/UC6): sending, mentions, history with infinite scroll and gap-free catch-up (UC7).
+- Live delivery over an authenticated Socket.IO connection (no polling): messages, channel and membership changes, removal. The dev server proxies `/socket.io` to the backend; for another origin set `SIDEBY_SOCKET_URL` at build time.
+- Status online/DND/offline (UC9), presence in member lists (UC10), desktop notifications with all/mentions preference (UC8), typing indicator and live draft preview (UC11).
 
-Messaging, history, presence, notifications and live drafts belong to the teammate's half. API mode displays a messaging placeholder and accepts channel commands; it does not pretend to send/persist messages. Demo simulation controls and unsupported status/notification controls are hidden. Channel commands remain available in the fixed composer.
+Demo simulation controls stay hidden in API mode. Design and code walkthroughs per use case are in `../docs/` (start with `../docs/REPORT.md`).
 
-## Teammate integration points
+## Where things are
 
-- `src/services/api/workspace.js` is the API adapter. It maps backend `nickname` to existing UI `nickName`, numeric IDs to strings, and invitation state to the sidebar's expected shape.
-- Implement `messageHistory`, `sendMessage`, `incoming`, `setStatus`, `setNotificationMode`, `drafts`, `setDraft`, and `onExternalChange` when their backend endpoints/events are ready. They currently reject unsupported operations or provide an unsubscribable no-op event hook.
-- Update `mapUser` to carry actual persisted presence/preferences, then enable the corresponding flags in `src/services/index.js`. Do not mark users online based solely on their membership.
-- Update `useLiveUpdates.js` to consume the authenticated transport, reconcile channel removals and reconnects, and drive messages/notifications/drafts. It currently has an API-mode branch that only polls memberships.
-- Existing message and notification stores/components remain available. Review their prototype assumptions (including draft throttling) against the full assignment before enabling them.
-- Backend contracts and authorization helpers are documented in `../backend/API.md`; ownership is in `../backend/BACKEND_HANDOFF.md`.
+- `src/services/api/workspace.js` is the API adapter. It maps backend `nickname` to `nickName`, numeric ids to strings, and implements the full service interface (`messageHistory`, `sendMessage`, `incoming`, `setStatus`, `setNotificationMode`, `drafts`, `setDraft`, `onExternalChange`).
+- `src/services/api/realtime.js` owns the socket and forwards server events as `(kind, payload)`.
+- `src/features/chat/composables/useLiveUpdates.js` turns socket events into store updates and reconciles on (re)connect, focus and going online.
+- `src/features/chat/utils/history.js` holds the UC7 cursor rules.
+- Backend contracts are documented in `../backend/API.md`.
 
 ## Verification
 
-`npm test` runs five adapter tests for payload mapping, session restoration/expiry, network failure retry, invitation state, late responses after logout, moderation and unavailable features. `npm run lint:check` and `npm run build` check the frontend.
+`npm test` runs 19 tests: adapter payload mapping, session restoration/expiry, network failure retry, invitation state, late responses after logout, moderation, messages, the socket wiring, UC7 cursor rules, UC8 notification rules and UC11 drafts. `npm run lint:check` and `npm run build` check the frontend.
 
 On 2026-11-07, the adapter was also exercised against the running API through the Quasar dev proxy: registration, restoration, public discovery/private-channel exclusion, joins, invitations/seen state, member lists, revocation, bans/restoration, and leaving succeeded. Test channels were deleted and tokens revoked. Two test accounts remain: `ui-mw6oildy-admin@example.com` and `ui-mw6oildy-member@example.com`.
 
-Visual desktop/mobile interaction has not been verified: browser access was unavailable and native Chrome access was not approved in the verification session.
+On 2026-11-29, the live features (UC7–UC11) were exercised end to end against a running backend with real sockets (16 checks, local SQLite). Visual desktop/mobile interaction in a browser has not been verified by the assistant.

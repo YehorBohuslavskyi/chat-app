@@ -1,6 +1,6 @@
 ﻿# Backend foundation API
 
-Implemented scope: accounts, channels, membership, moderation and expiration. The frontend now uses these APIs by default; message/presence/live endpoints belong to the teammate's half.
+Implemented scope: accounts, channels, membership, moderation and expiration (foundation half), plus messages, mentions, history/catch-up, real-time delivery, status, presence, notification preference and live drafts (UC3, UC6–UC11). The frontend uses these APIs by default. Use-case walkthroughs: `../docs/`.
 
 Base path: `/api/v1`. Send JSON with `Content-Type: application/json`. Protected endpoints require `Authorization: Bearer <token>`. Successful responses use `{ "data": ... }`. Validation errors use `{ "errors": [...] }`; domain errors include `code` and `message`. No password or password hash is serialized.
 

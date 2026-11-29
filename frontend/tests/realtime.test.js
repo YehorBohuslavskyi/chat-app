@@ -13,7 +13,9 @@ test('login opens an authenticated socket; logout closes it', async () => {
   const service = createApiService({
     realtime,
     fetcher: async url =>
-      response(url.endsWith('/auth/login') ? { user: profile, token: 'tok-1' } : {})
+      response(
+        url.endsWith('/auth/login') ? { user: profile, token: 'tok-1' } : {}
+      )
   })
   await service.login({ email: 'a@example.com', password: 'x' })
   assert.equal(sockets.length, 1)
@@ -34,7 +36,9 @@ test('socket events reach listeners; messages are mapped like history items', as
   await service.login({ email: 'a@example.com', password: 'x' })
   await service.listChannels()
   const seen = []
-  const stop = service.onExternalChange((kind, payload) => seen.push([kind, payload]))
+  const stop = service.onExternalChange((kind, payload) =>
+    seen.push([kind, payload])
+  )
   sockets[0].fire('message', {
     id: 9,
     channelId: 2,
@@ -90,7 +94,10 @@ test('drafts: edits are sent, current drafts are requested, live drafts are mapp
   socket.acks['drafts:get'] = data => (data.channelId === 2 ? [draft] : [])
 
   await service.setDraft('2', 'hel')
-  assert.deepEqual(socket.emitted.at(-1), ['draft:set', { channelId: 2, text: 'hel' }])
+  assert.deepEqual(socket.emitted.at(-1), [
+    'draft:set',
+    { channelId: 2, text: 'hel' }
+  ])
 
   const list = await service.drafts('2')
   assert.equal(list[0].user.nickName, 'bob')

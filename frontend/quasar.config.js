@@ -16,7 +16,11 @@ export default defineConfig(() => ({
     open: false,
     proxy: {
       '/api': { target: 'http://localhost:3333', changeOrigin: true },
-      '/socket.io': { target: 'http://localhost:3333', ws: true, changeOrigin: true }
+      '/socket.io': {
+        target: 'http://localhost:3333',
+        ws: true,
+        changeOrigin: true
+      }
     }
   },
   framework: {
