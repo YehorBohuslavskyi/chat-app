@@ -8,7 +8,8 @@ const normalize = value =>
 export function createApiService({
   baseUrl = '/api/v1',
   session,
-  fetcher = globalThis.fetch
+  fetcher = globalThis.fetch,
+  realtime = null
 } = {}) {
   let token = null
   try {
@@ -35,6 +36,7 @@ export function createApiService({
     setToken(null)
     user = null
     cache.clear()
+    realtime?.disconnect()
     authListeners.forEach(listener => listener())
   }
   async function request(
@@ -118,6 +120,7 @@ export function createApiService({
   const mapMessage = value => ({
     ...value,
     channelId: String(value.channelId),
+    channelName: cache.get(String(value.channelId))?.name,
     senderId: String(value.senderId),
     sender: mapUser(value.sender),
     mentions: (value.mentions || []).map(String)
@@ -132,6 +135,7 @@ export function createApiService({
     cache.clear()
     setToken(result.token)
     user = mapUser(result.user)
+    realtime?.connect(result.token)
     return user
   }
   const post = (path, body) => request(path, { method: 'POST', body })
@@ -149,6 +153,7 @@ export function createApiService({
       if (!token) return null
       try {
         user = mapUser(await request('/account/profile'))
+        realtime?.connect(token)
         return user
       } catch (error) {
         if (error.status === 401) return null
@@ -238,7 +243,13 @@ export function createApiService({
       await post(`/channels/${id}/revoke`, { nickname: normalize(nickname) })
       return { nickName: normalize(nickname) }
     },
-    onExternalChange: () => () => {},
+    // Live events from the socket: (kind, payload). Messages are mapped like history items.
+    onExternalChange(listener) {
+      if (!realtime) return () => {}
+      return realtime.on((kind, payload) =>
+        listener(kind, kind === 'message' ? mapMessage(payload) : payload)
+      )
+    },
     async messageHistory(id, { before = null, after = null, limit = 20 } = {}) {
       const query = new URLSearchParams({ limit: String(limit) })
       if (before !== null) query.set('before', String(before))

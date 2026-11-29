@@ -122,6 +122,17 @@ export const useChannelsStore = defineStore('channels', () => {
     await select(activeId.value)
     error.value = ''
   }
+  // Live member/presence change: update the open channel's list in place.
+  async function refreshMembers(id) {
+    if (!id || id !== activeId.value) return
+    const ticket = selection
+    try {
+      const result = await workspaceService.members(id)
+      if (ticket === selection && activeId.value === id) members.value = result
+    } catch {
+      /* A removal event follows if access was lost. */
+    }
+  }
   function reset() {
     selection++
     refreshVersion++
@@ -148,6 +159,7 @@ export const useChannelsStore = defineStore('channels', () => {
     kick,
     revoke,
     sync,
+    refreshMembers,
     simulateInactivity,
     reset
   }

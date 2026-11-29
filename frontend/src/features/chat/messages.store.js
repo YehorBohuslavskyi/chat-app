@@ -107,6 +107,12 @@ export const useMessagesStore = defineStore('messages', () => {
     if (!state.items.some(item => item.id === message.id))
       state.items.push(message)
   }
+  // A live message from the socket. Merged only into channels whose history is
+  // loaded; an unopened channel fetches its history when it is opened.
+  function receive(message) {
+    const state = byChannel.value[message.channelId]
+    if (state?.loaded) merge(state, [message])
+  }
   function reset() {
     generation++
     revisions.clear()
@@ -124,6 +130,7 @@ export const useMessagesStore = defineStore('messages', () => {
     catchUpAll,
     simulateIncoming,
     send,
+    receive,
     reset,
     forget
   }

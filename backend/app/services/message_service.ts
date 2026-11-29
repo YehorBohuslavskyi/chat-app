@@ -1,5 +1,22 @@
+import { EventEmitter } from 'node:events'
 import { DateTime } from 'luxon'
+import logger from '@adonisjs/core/services/logger'
 import ChannelService from '#services/channel_service'
+
+export interface MessageDto {
+  id: number
+  channelId: number
+  senderId: number
+  body: string
+  createdAt: string
+  sender: { id: number; nickname: string; firstName: string; lastName: string }
+  mentions: number[]
+}
+
+// Emitted only after the message transaction has committed (see send()).
+// The real-time layer (#services/realtime) subscribes to 'created'.
+export const messageEvents = new EventEmitter()
+messageEvents.on('error', (error) => logger.error({ err: error }, 'Message event listener failed'))
 
 // Same rule as frontend/src/features/chat/utils/mentions.js, so both sides agree on mentions.
 const MENTION = /(?<![\w@])@([a-zA-Z0-9_-]+)/g
@@ -89,9 +106,20 @@ export default class MessageService {
     })
   }
 
-  async send(channelId: number, senderId: number, body: string) {
-    // withMember locks the channel, rejects expired channels and non-members,
-    // so the message and last_message_at commit together or not at all.
+  async send(channelId: number, senderId: number, body: string): Promise<MessageDto> {
+    const message = await this.insert(channelId, senderId, body)
+    // withMember has returned, so the transaction is committed: safe to announce.
+    try {
+      messageEvents.emit('created', message)
+    } catch (error) {
+      logger.error({ err: error }, 'Message event listener failed after commit')
+    }
+    return message
+  }
+
+  // withMember locks the channel, rejects expired channels and non-members,
+  // so the message and last_message_at commit together or not at all.
+  private insert(channelId: number, senderId: number, body: string): Promise<MessageDto> {
     return this.channels.withMember(channelId, senderId, async (trx) => {
       const createdAt = this.now().toJSDate()
       const [inserted] = await trx

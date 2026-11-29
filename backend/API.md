@@ -58,7 +58,21 @@ Typical errors: 401 unauthenticated, 403 `E_NOT_MEMBER`/`E_NOT_ADMIN`/`E_BANNED`
   - No cursor: the newest `limit` messages. `before`: the page just older than that id. `after`: messages newer than that id (catch-up). Not both at once.
   - `limit` is 1–50 (default 20). `items` are always oldest first, in the same shape as above.
   - Same errors as sending.
-  - The frontend currently polls this with `after` every 3 seconds as a stand-in for real-time delivery. Ordering by `id` is fine for this; real-time delivery still needs the race-safe strategy from the handoff.
+  - Used on (re)connect and focus to catch up; live messages arrive over the socket (below).
+
+## Real-time (Socket.IO, same host and port)
+
+Connect with `io(url, { auth: { token: '<access token>' } })`. Invalid tokens get `connect_error` with message `E_UNAUTHORIZED`. Rooms are assigned by the server from committed membership; clients cannot subscribe themselves. Details: `../docs/live-1-transport.md`.
+
+| Server event | Payload | Meaning |
+|---|---|---|
+| `ready` | none | Rooms joined; reconcile over HTTP now |
+| `message` | message (as in history) | Committed message in one of your channels |
+| `channels:changed` | none | Your channel list changed (created, joined, invited) |
+| `channel:removed` | `{ channelId }` | You lost access, or the channel was deleted |
+| `members:changed` | `{ channelId }` | Membership of an open channel changed |
+
+Logout disconnects all sockets opened with that token.
 
 ## Teammate integration
 

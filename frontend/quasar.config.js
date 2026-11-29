@@ -8,12 +8,16 @@ export default defineConfig(() => ({
     vueRouterMode: 'hash',
     defineEnv: {
       API_BASE_URL: process.env.SIDEBY_API_BASE_URL || '/api/v1',
+      SOCKET_URL: process.env.SIDEBY_SOCKET_URL || '',
       WORKSPACE_MODE: process.env.SIDEBY_WORKSPACE_MODE || 'api'
     }
   },
   devServer: {
     open: false,
-    proxy: { '/api': { target: 'http://localhost:3333', changeOrigin: true } }
+    proxy: {
+      '/api': { target: 'http://localhost:3333', changeOrigin: true },
+      '/socket.io': { target: 'http://localhost:3333', ws: true, changeOrigin: true }
+    }
   },
   framework: {
     plugins: ['AppVisibility']

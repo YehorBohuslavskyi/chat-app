@@ -1,4 +1,4 @@
-import { indexEntities } from '@adonisjs/core/generators'
+﻿import { indexEntities } from '@adonisjs/core/generators'
 import { defineConfig } from '@adonisjs/core/app'
 import { generateRegistry } from '@tuyau/core/hooks'
 
@@ -25,6 +25,7 @@ export default defineConfig({
     () => import('@adonisjs/cors/cors_provider'),
     () => import('@adonisjs/auth/auth_provider'),
     () => import('#providers/api_provider'),
+    () => import('#providers/realtime_provider'),
   ],
 
   preloads: [

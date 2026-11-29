@@ -103,7 +103,7 @@ onMounted(() => channels.initialize())
                 ><p class="text-muted q-mt-sm">{{
                   isDemo
                     ? 'This is a local demo workspace.'
-                    : 'Your account and channels are saved. Messaging and live collaboration are coming soon.'
+                    : 'Your account, channels and messages are saved. Messages arrive live.'
                 }}</p></div
               ></q-menu
             ></q-btn

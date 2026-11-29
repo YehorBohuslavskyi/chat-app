@@ -1,5 +1,6 @@
 import { createMockService } from './mock/workspace.js'
 import { createApiService } from './api/workspace.js'
+import { createRealtime } from './api/realtime.js'
 
 export {
   inactiveDays,
@@ -23,4 +24,9 @@ export const capabilities = {
 }
 export const workspaceService = isDemo
   ? createMockService({ storage, session })
-  : createApiService({ baseUrl: import.meta.env.API_BASE_URL, session })
+  : createApiService({
+      baseUrl: import.meta.env.API_BASE_URL,
+      session,
+      // Empty URL = same origin; the dev server proxies /socket.io to the backend.
+      realtime: createRealtime({ url: import.meta.env.SOCKET_URL || undefined })
+    })

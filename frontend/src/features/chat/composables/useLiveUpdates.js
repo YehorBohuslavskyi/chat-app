@@ -15,12 +15,19 @@ export function useLiveUpdates() {
 
   const pending = ref(0)
   let syncing = false
+  let again = false
+
+  // Full reconciliation with the server: channel list, open channel's members,
+  // and every loaded channel's messages since the last confirmed one.
   async function sync() {
-    if (syncing || !auth.user) return
+    if (!auth.user) return
+    if (syncing) {
+      again = true
+      return
+    }
     syncing = true
     try {
       if (!isDemo) {
-        // Polling stands in for the real-time transport until it exists.
         await channels.sync()
         await messages.catchUpAll()
         return
@@ -39,9 +46,15 @@ export function useLiveUpdates() {
       channels.error = cause.message
     } finally {
       syncing = false
+      if (again) {
+        again = false
+        sync()
+      }
     }
   }
-  function receive(kind = 'data') {
+
+  // Demo mode: the mock service only says "something changed".
+  function receiveDemo(kind = 'data') {
     if (!auth.user) return
 
     if (auth.user.status === 'offline') {
@@ -52,6 +65,30 @@ export function useLiveUpdates() {
     if (kind === 'drafts') typing.refresh()
     else sync()
   }
+
+  // API mode: socket events carry what changed.
+  function receiveLive(kind, payload) {
+    if (!auth.user) return
+    switch (kind) {
+      case 'ready':
+        // (Re)connected and subscribed: fetch anything missed while away.
+        sync()
+        break
+      case 'message':
+        messages.receive(payload)
+        break
+      case 'channels':
+      case 'channel-removed':
+        channels.sync().catch(cause => {
+          channels.error = cause.message
+        })
+        break
+      case 'members':
+        channels.refreshMembers(String(payload?.channelId))
+        break
+    }
+  }
+
   watch(
     () => auth.user?.status,
     (status, previous) => {
@@ -66,22 +103,21 @@ export function useLiveUpdates() {
     }
   )
   let stop
-  let interval
   const focus = () => {
     if (!document.hidden) sync()
   }
   onMounted(() => {
     if (!isDemo) {
-      interval = setInterval(focus, 3000)
+      stop = workspaceService.onExternalChange(receiveLive)
+      // Coming back to the tab reconciles too, in case the socket missed something.
       globalThis.addEventListener('focus', focus)
       document.addEventListener('visibilitychange', focus)
       return
     }
-    stop = workspaceService.onExternalChange(receive)
+    stop = workspaceService.onExternalChange(receiveDemo)
     notifications.start().catch(() => {})
   })
   onUnmounted(() => {
-    clearInterval(interval)
     globalThis.removeEventListener('focus', focus)
     document.removeEventListener('visibilitychange', focus)
     stop?.()
