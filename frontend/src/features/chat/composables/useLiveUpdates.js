@@ -78,6 +78,8 @@ export function useLiveUpdates() {
         break
       case 'message':
         messages.receive(payload)
+        // UC8: rules decide (visibility, DND, all/mentions); click opens the channel.
+        notifications.check(id => channels.select(id)).catch(() => {})
         break
       case 'channels':
       case 'channel-removed':
@@ -114,6 +116,7 @@ export function useLiveUpdates() {
   onMounted(() => {
     if (!isDemo) {
       stop = workspaceService.onExternalChange(receiveLive)
+      notifications.start().catch(() => {})
       // Coming back to the tab reconciles too, in case the socket missed something.
       globalThis.addEventListener('focus', focus)
       document.addEventListener('visibilitychange', focus)

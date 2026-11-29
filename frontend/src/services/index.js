@@ -19,7 +19,7 @@ export const isDemo = import.meta.env.WORKSPACE_MODE === 'demo'
 export const capabilities = {
   messages: true,
   presence: true,
-  notifications: isDemo,
+  notifications: true,
   drafts: isDemo
 }
 export const workspaceService = isDemo

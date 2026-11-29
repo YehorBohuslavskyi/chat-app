@@ -1,40 +1,8 @@
-import { test } from 'node:test'
+﻿import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createApiService } from '../src/services/api/workspace.js'
 import { createRealtime } from '../src/services/api/realtime.js'
-
-// Minimal stand-in for a socket.io-client socket.
-export function fakeSocketFactory() {
-  const sockets = []
-  const factory = (url, options) => {
-    const handlers = new Map()
-    const socket = {
-      url,
-      options,
-      connected: true,
-      emitted: [],
-      on(event, handler) {
-        handlers.set(event, handler)
-        return socket
-      },
-      emit(...args) {
-        socket.emitted.push(args)
-      },
-      fire(event, payload) {
-        handlers.get(event)?.(payload)
-      },
-      removeAllListeners() {
-        handlers.clear()
-      },
-      disconnect() {
-        socket.connected = false
-      }
-    }
-    sockets.push(socket)
-    return socket
-  }
-  return { factory, sockets }
-}
+import { fakeSocketFactory } from './helpers/fake-socket.js'
 
 const response = data => new Response(JSON.stringify({ data }), { status: 200 })
 const profile = { id: 1, nickname: 'ada', firstName: 'Ada', lastName: 'L' }

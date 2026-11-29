@@ -126,6 +126,19 @@ export function createApiService({
     sender: mapUser(value.sender),
     mentions: (value.mentions || []).map(String)
   })
+  // UC8: live messages from other people, numbered locally, for the
+  // notification store's incoming(cursor) checks. Bounded; cleared on logout.
+  let inbox = []
+  let inboxSeq = 0
+  realtime?.on((kind, payload) => {
+    if (kind !== 'message' || !user || String(payload.senderId) === user.id)
+      return
+    inbox.push({ seq: ++inboxSeq, message: mapMessage(payload) })
+    if (inbox.length > 200) inbox = inbox.slice(-100)
+  })
+  authListeners.add(() => {
+    inbox = []
+  })
   async function authenticate(path, input) {
     const result = await request(path, {
       method: 'POST',
@@ -279,7 +292,14 @@ export function createApiService({
       user = mapUser(await patch('/account/notifications', { mode }))
       return user
     },
-    incoming: unavailable,
+    // UC8: messages from others since `cursor`. null = "start now" baseline.
+    async incoming(cursor = null) {
+      if (cursor === null) return { items: [], cursor: inboxSeq }
+      return {
+        items: inbox.filter(entry => entry.seq > cursor).map(entry => entry.message),
+        cursor: inboxSeq
+      }
+    },
     drafts: unavailable,
     setDraft: unavailable,
     simulateIncoming: unavailable,
