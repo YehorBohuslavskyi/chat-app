@@ -16,11 +16,12 @@ export function useLiveUpdates() {
   const pending = ref(0)
   let syncing = false
   let again = false
+  let stopped = false
 
   // Full reconciliation with the server: channel list, open channel's members,
   // and every loaded channel's messages since the last confirmed one.
   async function sync() {
-    if (!auth.user) return
+    if (!auth.user || stopped) return
     if (syncing) {
       again = true
       return
@@ -45,7 +46,7 @@ export function useLiveUpdates() {
       const failure = results.find(result => result.status === 'rejected')
       if (failure) throw failure.reason
     } catch (cause) {
-      channels.error = cause.message
+      if (!stopped && auth.user) channels.error = cause.message
     } finally {
       syncing = false
       if (again) {
@@ -80,17 +81,28 @@ export function useLiveUpdates() {
       case 'disconnected':
         // Drafts we hold may be stale; the server clears ours for others.
         typing.clearRemote()
+        typing.forgetPublished()
+        break
+      case 'account':
+        auth.syncAccount()
         break
       case 'draft':
         if (auth.user.status !== 'offline') typing.applyRemote(payload)
         break
       case 'message':
+        if (auth.user.status === 'offline') break
         messages.receive(payload)
         // UC8: rules decide (visibility, DND, all/mentions); click opens the channel.
         notifications.check(id => channels.select(id)).catch(() => {})
         break
       case 'channels':
+        if (auth.user.status === 'offline') break
+        sync()
+        break
       case 'channel-removed':
+        channels.remove(String(payload.channelId))
+        typing.clearRemote()
+        if (auth.user.status === 'offline') break
         channels.sync().catch(cause => {
           channels.error = cause.message
         })
@@ -123,8 +135,11 @@ export function useLiveUpdates() {
   }
   onMounted(() => {
     if (!isDemo) {
+      auth.syncAccount()
       stop = workspaceService.onExternalChange(receiveLive)
       notifications.start().catch(() => {})
+      // Authentication can finish connecting before this layout mounts.
+      sync()
       // Coming back to the tab reconciles too, in case the socket missed something.
       globalThis.addEventListener('focus', focus)
       document.addEventListener('visibilitychange', focus)
@@ -134,6 +149,7 @@ export function useLiveUpdates() {
     notifications.start().catch(() => {})
   })
   onUnmounted(() => {
+    stopped = true
     globalThis.removeEventListener('focus', focus)
     document.removeEventListener('visibilitychange', focus)
     stop?.()

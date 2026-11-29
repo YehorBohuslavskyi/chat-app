@@ -122,6 +122,17 @@ export const useChannelsStore = defineStore('channels', () => {
     await select(activeId.value)
     error.value = ''
   }
+  function remove(id) {
+    refreshVersion++
+    useMessagesStore().forget(id)
+    channels.value = channels.value.filter(channel => channel.id !== id)
+    if (activeId.value === id) {
+      selection++
+      activeId.value = null
+      members.value = []
+      notice.value = 'This channel is no longer available to you.'
+    }
+  }
   // UC10: a member's visible status changed; no request needed.
   function applyPresence(userId, status) {
     members.value = members.value.map(member =>
@@ -165,6 +176,7 @@ export const useChannelsStore = defineStore('channels', () => {
     kick,
     revoke,
     sync,
+    remove,
     refreshMembers,
     applyPresence,
     simulateInactivity,

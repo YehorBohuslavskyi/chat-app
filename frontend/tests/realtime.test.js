@@ -77,6 +77,21 @@ test('presence events carry string user ids for the member list', async () => {
   assert.deepEqual(seen, [['presence', { userId: '3', status: 'dnd' }]])
 })
 
+test('account changes update the session used by notification rules', async () => {
+  const { factory, sockets } = fakeSocketFactory()
+  const service = createApiService({
+    realtime: createRealtime({ factory }),
+    fetcher: async () => response({ user: profile, token: 'tok' })
+  })
+  await service.login({ email: 'a@example.com', password: 'x' })
+  sockets[0].fire('account:changed', {
+    status: 'dnd',
+    notificationMode: 'mentions'
+  })
+  assert.equal(service.sessionUser().status, 'dnd')
+  assert.equal(service.sessionUser().notifications, 'mentions')
+})
+
 test('drafts: edits are sent, current drafts are requested, live drafts are mapped', async () => {
   const { factory, sockets } = fakeSocketFactory()
   const service = createApiService({

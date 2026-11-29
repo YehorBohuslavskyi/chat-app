@@ -8,6 +8,7 @@ const forwarded = {
   'channel:removed': 'channel-removed',
   'members:changed': 'members',
   presence: 'presence',
+  'account:changed': 'account',
   draft: 'draft'
 }
 

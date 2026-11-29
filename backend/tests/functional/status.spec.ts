@@ -101,6 +101,54 @@ test.group('UC9: status and preferences', (group) => {
     assert.isTrue(await quiet)
   })
 
+  test('inviting an offline user does not resume messages or drafts', async ({
+    client,
+    assert,
+  }) => {
+    const alice = await makeUser()
+    const bob = await makeUser()
+    const channel = await channels.create(alice.id, { name: name(), type: 'private' })
+    const a = await connectAs(alice)
+    const b = await connectAs(bob)
+    await client.patch('/api/v1/account/status').loginAs(bob).json({ status: 'offline' })
+    const changed = next(b, 'channels:changed')
+    await channels.invite(channel.id, alice.id, bob.nickname)
+    await changed
+    const quietMessage = silent(b, 'message')
+    const quietDraft = silent(b, 'draft')
+    await messages.send(channel.id, alice.id, 'wait for online')
+    a.emit('draft:set', { channelId: channel.id, text: 'also private while offline' })
+    assert.isTrue(await quietMessage)
+    assert.isTrue(await quietDraft)
+    assert.deepEqual(await b.timeout(2000).emitWithAck('drafts:get', { channelId: channel.id }), [])
+
+    await client.patch('/api/v1/account/status').loginAs(bob).json({ status: 'online' })
+    const live = next(b, 'message')
+    const sent = await messages.send(channel.id, alice.id, 'now online')
+    const received = await live
+    assert.equal(received.id, sent.id)
+  })
+
+  test('status and notification changes reach every tab of the account', async ({
+    client,
+    assert,
+  }) => {
+    const user = await makeUser()
+    const first = await connectAs(user)
+    const second = await connectAs(user)
+    const toFirst = next(first, 'account:changed')
+    const toSecond = next(second, 'account:changed')
+    await client.patch('/api/v1/account/status').loginAs(user).json({ status: 'dnd' })
+    const firstStatus = await toFirst
+    const secondStatus = await toSecond
+    assert.equal(firstStatus.status, 'dnd')
+    assert.equal(secondStatus.status, 'dnd')
+    const preference = next(second, 'account:changed')
+    await client.patch('/api/v1/account/notifications').loginAs(user).json({ mode: 'mentions' })
+    const changedPreference = await preference
+    assert.equal(changedPreference.notificationMode, 'mentions')
+  })
+
   test('do not disturb still receives messages live (only notifications are muted)', async ({
     client,
     assert,

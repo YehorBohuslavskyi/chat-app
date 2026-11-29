@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Sideby — Common room",
+  "short_name": "Sideby",
+  "description": "Shared ideas and team conversations",
+  "lang": "en",
+  "start_url": "./#/chat",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#20332d",
+  "theme_color": "#20332d",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

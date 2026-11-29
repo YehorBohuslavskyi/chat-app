@@ -15,7 +15,8 @@ try {
   storage = globalThis.localStorage
   session = globalThis.sessionStorage
 } catch {}
-export const isDemo = import.meta.env.WORKSPACE_MODE === 'demo'
+const env = import.meta.env || {}
+export const isDemo = env.WORKSPACE_MODE === 'demo'
 export const capabilities = {
   messages: true,
   presence: true,
@@ -25,8 +26,8 @@ export const capabilities = {
 export const workspaceService = isDemo
   ? createMockService({ storage, session })
   : createApiService({
-      baseUrl: import.meta.env.API_BASE_URL,
+      baseUrl: env.API_BASE_URL,
       session,
       // Empty URL = same origin; the dev server proxies /socket.io to the backend.
-      realtime: createRealtime({ url: import.meta.env.SOCKET_URL || undefined })
+      realtime: createRealtime({ url: env.SOCKET_URL || undefined })
     })

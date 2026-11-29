@@ -27,6 +27,7 @@ export default class ProfileController {
     const user = auth.getUserOrFail()
     user.notificationMode = mode
     await user.save()
+    await realtime.publishAccount(user.id)
     return serialize(UserTransformer.transform(user))
   }
 }

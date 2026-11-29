@@ -1,5 +1,7 @@
 # Sideby frontend integration
 
+Latest review and acceptance status: [../docs/REVIEW_UAT.md](../docs/REVIEW_UAT.md). The historical results below describe earlier checks, not current UAT sign-off.
+
 The default workspace now uses the AdonisJS API and Supabase-backed accounts/channels. Vue components remain plain JavaScript. No Supabase password or key belongs in the frontend.
 
 ## Run
@@ -36,7 +38,11 @@ Demo simulation controls stay hidden in API mode. Design and code walkthroughs p
 
 ## Verification
 
-`npm test` runs 19 tests: adapter payload mapping, session restoration/expiry, network failure retry, invitation state, late responses after logout, moderation, messages, the socket wiring, UC7 cursor rules, UC8 notification rules and UC11 drafts. `npm run lint:check` and `npm run build` check the frontend.
+`npm run build` now produces an installable PWA in `dist/spa`: Quasar builds the SPA, then `scripts/build-pwa.js` generates a versioned native service worker. Serve that directory over HTTPS (localhost is supported for testing), proxy `/api` and `/socket.io`, and open the browser's Install action. Use this build command rather than the previously proposed `quasar build -m pwa`. No additional PWA dependency is required.
+
+The manifest includes 192px and 512px icons. The worker precaches public shell assets only; private API responses, sockets, tokens and messages are never cached. An offline reload can show the shell, while restoring a session and obtaining messages still requires the server. Updates activate after old app tabs close. Service-worker notifications support mobile browsers and open the selected channel, subject to current account permissions. Notifications require the app to remain running in the background; closed-browser push is not implemented.
+
+`npm test` runs 28 tests: adapter payload mapping, session restoration/expiry, network failure retry, invitation state, late responses after logout, moderation, messages, socket wiring, account-setting races, UC7 cursor rules, UC8 notification rules, UC11 drafts, Vue/Pinia store races and PWA cache/manifest checks. All 28 tests, `npm run lint:check` and `npm run build` passed after dependency restoration on 2026-11-29.
 
 On 2026-11-07, the adapter was also exercised against the running API through the Quasar dev proxy: registration, restoration, public discovery/private-channel exclusion, joins, invitations/seen state, member lists, revocation, bans/restoration, and leaving succeeded. Test channels were deleted and tokens revoked. Two test accounts remain: `ui-mw6oildy-admin@example.com` and `ui-mw6oildy-member@example.com`.
 

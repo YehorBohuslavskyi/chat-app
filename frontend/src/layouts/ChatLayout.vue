@@ -76,7 +76,15 @@ async function logout() {
     signingOut.value = false
   }
 }
-onMounted(() => channels.initialize())
+onMounted(async () => {
+  await channels.initialize()
+  const target = router.currentRoute.value.query.channel
+  if (
+    typeof target === 'string' &&
+    channels.channels.some(channel => channel.id === target)
+  )
+    await select(target)
+})
 </script>
 <template>
   <div class="chat-shell">

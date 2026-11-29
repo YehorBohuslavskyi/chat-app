@@ -209,3 +209,67 @@ test('status and notification preference are saved through the API and mapped', 
   assert.equal(mentions.notifications, 'mentions')
   assert.equal(service.sessionUser().notifications, 'mentions')
 })
+
+test('a late settings response cannot overwrite a newer account event', async () => {
+  let receive
+  let finish
+  const pending = new Promise(resolve => {
+    finish = resolve
+  })
+  const service = createApiService({
+    realtime: {
+      on: listener => {
+        receive = listener
+      },
+      connect() {},
+      disconnect() {}
+    },
+    fetcher: async url =>
+      url.endsWith('/auth/login')
+        ? response({
+            user: { ...profile, status: 'online', notificationMode: 'all' },
+            token: 't'
+          })
+        : pending
+  })
+  await service.login({ email: 'ada@example.com', password: 'x' })
+  const updating = service.setNotificationMode('mentions')
+  receive('account', { status: 'dnd', notificationMode: 'mentions' })
+  finish(
+    response({ ...profile, status: 'online', notificationMode: 'mentions' })
+  )
+  assert.equal((await updating).status, 'dnd')
+  assert.equal(service.sessionUser().notifications, 'mentions')
+})
+
+test('duplicate live events and offline messages are excluded from the notification inbox', async () => {
+  let receive
+  const service = createApiService({
+    realtime: {
+      on: listener => {
+        receive = listener
+      },
+      connect() {},
+      disconnect() {}
+    },
+    fetcher: async () =>
+      response({ user: { ...profile, status: 'online' }, token: 't' })
+  })
+  await service.login({ email: 'ada@example.com', password: 'x' })
+  const message = {
+    id: 2,
+    channelId: 3,
+    senderId: 4,
+    sender: { ...profile, id: 4 },
+    body: 'hello'
+  }
+  const start = await service.incoming(null)
+  receive('message', message)
+  receive('message', message)
+  receive('account', { status: 'offline', notificationMode: 'all' })
+  receive('message', { ...message, id: 3 })
+  assert.deepEqual(
+    (await service.incoming(start.cursor)).items.map(item => item.id),
+    [2]
+  )
+})

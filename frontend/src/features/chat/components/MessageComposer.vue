@@ -9,9 +9,13 @@ const body = ref('')
 const input = ref(null)
 const typing = useTypingStore()
 
-watch(body, text => {
-  if (capabilities.drafts) typing.publish(props.channel.id, text)
-})
+watch(
+  body,
+  text => {
+    if (capabilities.drafts) typing.publish(props.channel.id, text)
+  },
+  { flush: 'sync' }
+)
 
 onUnmounted(() => {
   if (capabilities.drafts) typing.clearOwn(props.channel.id)

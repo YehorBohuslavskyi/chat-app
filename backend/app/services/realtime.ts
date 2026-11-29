@@ -1,5 +1,5 @@
 ﻿import type { Server as HttpServer } from 'node:http'
-import { Server, type RemoteSocket, type Socket } from 'socket.io'
+import { Server, type Socket } from 'socket.io'
 import type { UserStatus } from '#models/user'
 import { Secret } from '@adonisjs/core/helpers'
 import logger from '@adonisjs/core/services/logger'
@@ -28,9 +28,6 @@ export interface SocketUser {
   lastName: string
 }
 
-// A local socket (on connect) or one fetched with fetchSockets() (status changes).
-type AnySocket = Socket | RemoteSocket<any, any>
-
 // UC11: an unsent draft. Kept in memory only; never stored in the database.
 export interface DraftPayload {
   channelId: number
@@ -52,6 +49,8 @@ export class Realtime {
   private listeners: Array<() => void> = []
   // channelId → userId → current draft
   private drafts = new Map<number, Map<number, DraftPayload>>()
+  private draftOwners = new Map<string, string>()
+  private draftTimer: ReturnType<typeof setInterval> | null = null
 
   attach(httpServer: HttpServer, options: { corsOrigin?: string[] } = {}) {
     if (this.io) return this.io
@@ -60,6 +59,8 @@ export class Realtime {
       cors: options.corsOrigin?.length ? { origin: options.corsOrigin } : undefined,
     })
     this.io = io
+    this.draftTimer = setInterval(() => this.expireDrafts(), 5000)
+    this.draftTimer.unref()
 
     io.use((socket, next) => {
       this.authenticate(socket).then(
@@ -81,6 +82,10 @@ export class Realtime {
   }
 
   async close() {
+    if (this.draftTimer) clearInterval(this.draftTimer)
+    this.draftTimer = null
+    this.drafts.clear()
+    this.draftOwners.clear()
     for (const stop of this.listeners.splice(0)) stop()
     const io = this.io
     this.io = null
@@ -109,6 +114,7 @@ export class Realtime {
     socket.join(userRoom(user.id))
     const first = presence.connect(user.id)
     socket.on('disconnect', () => {
+      this.clearSocketDrafts(socket.id)
       // UC10: the last closed connection makes the user appear offline.
       if (presence.disconnect(user.id)) {
         this.clearUserDrafts(user.id) // UC11: nobody types without a connection
@@ -123,6 +129,7 @@ export class Realtime {
       await this.joinChannels(socket, user.id)
       // Tells the client its rooms are in place: it now reconciles over HTTP,
       // and anything committed after this point arrives live.
+      await this.publishAccount(user.id, socket)
       socket.emit('ready')
       if (first) await this.publishPresence(user.id)
     } catch (error) {
@@ -135,10 +142,16 @@ export class Realtime {
   async publishPresence(userId: number) {
     const io = this.io
     if (!io) return
-    const user = await db.from('users').where('id', userId).select('status').first()
+    let seen: number
+    let user: { status: UserStatus } | undefined
+    let rows: { channel_id: number }[]
+    do {
+      seen = this.epoch
+      user = await db.from('users').where('id', userId).select('status').first()
+      rows = await db.from('channel_members').where('user_id', userId).select('channel_id')
+    } while (seen !== this.epoch)
     if (!user) return
     const payload = { userId, status: presence.effective(userId, user.status) }
-    const rows = await db.from('channel_members').where('user_id', userId).select('channel_id')
     const rooms = rows.map((row) => channelRoom(Number(row.channel_id)))
     io.to([...rooms, userRoom(userId)]).emit('presence', payload)
   }
@@ -146,23 +159,26 @@ export class Realtime {
   // Joins the rooms of the user's current memberships, unless the user is
   // offline (UC9: offline receives nothing live). If a membership or status
   // change commits while the read is running, the read may be stale: read again.
-  async joinChannels(socket: AnySocket, userId: number) {
+  async joinChannels(socket: Socket, userId: number) {
     let ids: number[]
     let seen: number
+    let receiving: boolean
     do {
       seen = this.epoch
       const user = await db.from('users').where('id', userId).select('status').first()
-      const rows =
-        user && user.status !== 'offline'
-          ? await db.from('channel_members').where('user_id', userId).select('channel_id')
-          : []
+      receiving = !!user && user.status !== 'offline'
+      const rows = receiving
+        ? await db.from('channel_members').where('user_id', userId).select('channel_id')
+        : []
       ids = rows.map((row) => Number(row.channel_id))
     } while (seen !== this.epoch)
-    if ('connected' in socket && !socket.connected) return
+    if (!socket.connected) return
+    this.leaveChannels(socket)
+    socket.data.receiving = receiving
     socket.join(ids.map(channelRoom))
   }
 
-  private leaveChannels(socket: AnySocket) {
+  private leaveChannels(socket: Socket) {
     for (const room of [...socket.rooms]) if (room.startsWith('channel:')) socket.leave(room)
   }
 
@@ -170,17 +186,46 @@ export class Realtime {
   async statusChanged(userId: number, previous: UserStatus, status: UserStatus) {
     this.epoch++
     const io = this.io
-    if (!io || previous === status) return
-    const sockets = await io.in(userRoom(userId)).fetchSockets()
-    if (status === 'offline') {
-      this.clearUserDrafts(userId) // UC11: offline users are not typing
-      for (const socket of sockets) this.leaveChannels(socket)
-    } else if (previous === 'offline') {
-      for (const socket of sockets) await this.joinChannels(socket, userId)
-      // Rooms are back: the client catches up everything missed while offline.
-      io.to(userRoom(userId)).emit('ready')
-    }
+    if (!io) return
+    const sockets = [...io.sockets.sockets.values()].filter((socket) =>
+      socket.rooms.has(userRoom(userId))
+    )
+    // Read committed state instead of trusting a possibly stale HTTP request's
+    // previous status. Repeated/concurrent status requests must reconcile too.
+    for (const socket of sockets) await this.joinChannels(socket, userId)
+    if (sockets.some((socket) => !socket.data.receiving)) this.clearUserDrafts(userId)
+    await this.publishAccount(userId)
+    if (previous !== status) io.to(userRoom(userId)).emit('ready')
     await this.publishPresence(userId)
+  }
+
+  async publishAccount(userId: number, connectingSocket?: Socket) {
+    this.epoch++
+    let seen: number
+    let user: { status: UserStatus; notification_mode: string } | undefined
+    do {
+      seen = this.epoch
+      user = await db
+        .from('users')
+        .where('id', userId)
+        .select('status', 'notification_mode')
+        .first()
+    } while (seen !== this.epoch)
+    if (user)
+      // A connection snapshot belongs only to the connecting tab. Broadcasting
+      // it can overwrite a concurrent settings change in an existing tab.
+      (connectingSocket ?? this.io?.to(userRoom(userId)))?.emit('account:changed', {
+        status: user.status,
+        notificationMode: user.notification_mode,
+      })
+  }
+
+  private joinReceivingUser(userId: number, room: string) {
+    // Membership changes are synchronous with room updates. Do not re-subscribe
+    // an offline account when it creates, joins, or is invited to a channel.
+    for (const socket of this.io?.sockets.sockets.values() ?? []) {
+      if (socket.rooms.has(userRoom(userId)) && socket.data.receiving) socket.join(room)
+    }
   }
 
   private onChannelEvent(event: ChannelEvent) {
@@ -190,11 +235,11 @@ export class Realtime {
     const room = channelRoom(event.channelId)
     switch (event.type) {
       case 'channel.created':
-        io.in(userRoom(event.userId)).socketsJoin(room)
+        this.joinReceivingUser(event.userId, room)
         io.to(userRoom(event.userId)).emit('channels:changed')
         break
       case 'member.added':
-        io.in(userRoom(event.userId)).socketsJoin(room)
+        this.joinReceivingUser(event.userId, room)
         io.to(userRoom(event.userId)).emit('channels:changed')
         io.to(room).emit('members:changed', { channelId: event.channelId })
         break
@@ -208,6 +253,8 @@ export class Realtime {
       case 'channel.deleted':
         io.to(room).emit('channel:removed', { channelId: event.channelId })
         io.in(room).socketsLeave(room)
+        for (const userId of this.drafts.get(event.channelId)?.keys() ?? [])
+          this.draftOwners.delete(`${event.channelId}:${userId}`)
         this.drafts.delete(event.channelId)
         break
     }
@@ -243,11 +290,13 @@ export class Realtime {
     let channel = this.drafts.get(id)
     if (!channel) this.drafts.set(id, (channel = new Map()))
     channel.set(user.id, draft)
+    this.draftOwners.set(`${id}:${user.id}`, socket.id)
     this.io?.to(channelRoom(id)).except(userRoom(user.id)).emit('draft', draft)
   }
 
   // Current drafts of a channel for a socket that just opened it.
   private listDrafts(socket: Socket, input: unknown): DraftPayload[] {
+    this.expireDrafts()
     const channelId = (input as { channelId?: unknown } | undefined)?.channelId
     if (!Number.isSafeInteger(channelId)) return []
     const id = channelId as number
@@ -261,6 +310,7 @@ export class Realtime {
     const draft = channel?.get(userId)
     if (!channel || !draft) return
     channel.delete(userId)
+    this.draftOwners.delete(`${channelId}:${userId}`)
     if (!channel.size) this.drafts.delete(channelId)
     this.io
       ?.to(channelRoom(channelId))
@@ -270,6 +320,24 @@ export class Realtime {
 
   private clearUserDrafts(userId: number) {
     for (const channelId of [...this.drafts.keys()]) this.clearDraft(channelId, userId)
+  }
+
+  private clearSocketDrafts(socketId: string) {
+    for (const [channelId, drafts] of this.drafts) {
+      for (const userId of drafts.keys()) {
+        if (this.draftOwners.get(`${channelId}:${userId}`) === socketId)
+          this.clearDraft(channelId, userId)
+      }
+    }
+  }
+
+  private expireDrafts() {
+    const cutoff = Date.now() - 30000
+    for (const [channelId, drafts] of this.drafts) {
+      for (const draft of drafts.values()) {
+        if (Date.parse(draft.updatedAt) < cutoff) this.clearDraft(channelId, draft.user.id)
+      }
+    }
   }
 
   // Logout revokes the token; sockets opened with it must not outlive it.

@@ -54,6 +54,9 @@ export const useAuthStore = defineStore('auth', () => {
   async function setNotificationMode(mode) {
     user.value = await workspaceService.setNotificationMode(mode)
   }
+  function syncAccount() {
+    if (user.value) user.value = workspaceService.sessionUser()
+  }
   async function logout() {
     await workspaceService.logout()
     user.value = null
@@ -67,6 +70,7 @@ export const useAuthStore = defineStore('auth', () => {
     register,
     setStatus,
     setNotificationMode,
+    syncAccount,
     logout
   }
 })

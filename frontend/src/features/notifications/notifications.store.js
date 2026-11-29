@@ -57,12 +57,39 @@ export const useNotificationsStore = defineStore('notifications', () => {
     clearTimeout(testTimer)
     testTimer = null
     testStatus.value = ''
+    globalThis.navigator?.serviceWorker
+      ?.getRegistration()
+      .then(registration => registration?.getNotifications())
+      .then(notifications =>
+        notifications?.forEach(notification => notification.close())
+      )
+      .catch(() => {})
   }
-  function show(title, body, onClick) {
+  async function show(title, body, onClick, channelId = null) {
+    const ticket = generation
     deliveryError.value = ''
     deliveryStatus.value =
       'Notification requested; waiting for the browser to confirm display.'
     try {
+      // Mobile browsers require persistent service-worker notifications.
+      // https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerRegistration/showNotification
+      const registration =
+        await globalThis.navigator?.serviceWorker?.getRegistration()
+      if (
+        ticket !== generation ||
+        useAuthStore().user?.status !== 'online' ||
+        isVisible()
+      )
+        return
+      if (registration?.active) {
+        await registration.showNotification(title, {
+          body,
+          icon: new URL('icons/icon-192.png', document.baseURI).href,
+          data: { channelId }
+        })
+        deliveryStatus.value = 'The browser accepted the notification.'
+        return
+      }
       const notification = new Notification(title, {
         body,
         requireInteraction: true
@@ -77,8 +104,10 @@ export const useNotificationsStore = defineStore('notifications', () => {
           'The browser could not display the notification. Check browser and system notification settings.'
       }
       notification.onclick = () => {
-        globalThis.focus?.()
-        onClick?.()
+        if (ticket === generation) {
+          globalThis.focus?.()
+          onClick?.()
+        }
         notification.close()
       }
     } catch (cause) {
@@ -98,7 +127,7 @@ export const useNotificationsStore = defineStore('notifications', () => {
     }
     testStatus.value =
       'Switch to another tab now. A test notification will be sent in 5 seconds.'
-    testTimer = setTimeout(() => {
+    testTimer = setTimeout(async () => {
       testTimer = null
       if (isVisible()) {
         testStatus.value =
@@ -110,7 +139,7 @@ export const useNotificationsStore = defineStore('notifications', () => {
         testStatus.value = 'Choose Online status before testing notifications.'
         return
       }
-      show(
+      await show(
         'Sideby notification test',
         'Background notifications are working.',
         () => globalThis.focus?.()
@@ -140,14 +169,23 @@ export const useNotificationsStore = defineStore('notifications', () => {
         shouldNotify({ message, user, visible: isVisible() })
       )
       if (due.length > burstLimit) {
-        show(due.length + ' new messages', 'Open Sideby to catch up.', () =>
-          open(due.at(-1).channelId)
+        await show(
+          due.length + ' new messages',
+          'Open Sideby to catch up.',
+          () => open(due.at(-1).channelId),
+          due.at(-1).channelId
         )
         return
       }
       for (const message of due) {
+        if (!current()) return
         const { title, body } = notificationText(message)
-        show(title, body, () => open(message.channelId))
+        await show(
+          title,
+          body,
+          () => open(message.channelId),
+          message.channelId
+        )
       }
     })
 

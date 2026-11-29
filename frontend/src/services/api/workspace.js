@@ -19,6 +19,7 @@ export function createApiService({
   }
   let user = null
   let generation = 0
+  let accountRevision = 0
   const authListeners = new Set()
   const cache = new Map()
 
@@ -137,8 +138,24 @@ export function createApiService({
   let inbox = []
   let inboxSeq = 0
   realtime?.on((kind, payload) => {
-    if (kind !== 'message' || !user || String(payload.senderId) === user.id)
+    if (kind === 'account' && user) {
+      accountRevision++
+      user = {
+        ...user,
+        status: payload.status,
+        notificationMode: payload.notificationMode,
+        notifications: payload.notificationMode
+      }
       return
+    }
+    if (
+      kind !== 'message' ||
+      !user ||
+      user.status === 'offline' ||
+      String(payload.senderId) === user.id
+    )
+      return
+    if (inbox.some(entry => entry.message.id === payload.id)) return
     inbox.push({ seq: ++inboxSeq, message: mapMessage(payload) })
     if (inbox.length > 200) inbox = inbox.slice(-100)
   })
@@ -160,6 +177,22 @@ export function createApiService({
   }
   const post = (path, body) => request(path, { method: 'POST', body })
   const patch = (path, body) => request(path, { method: 'PATCH', body })
+  async function updateAccount(path, body) {
+    const revision = accountRevision
+    const result = mapUser(await patch(path, body))
+    // A socket update can arrive before an older HTTP response. Preserve the
+    // newer persisted settings instead of reverting another tab's choice.
+    user =
+      user && revision !== accountRevision
+        ? {
+            ...result,
+            status: user.status,
+            notificationMode: user.notifications,
+            notifications: user.notifications
+          }
+        : result
+    return user
+  }
   const unavailable = async () => {
     throw new Error('This feature is not available yet.')
   }
@@ -291,15 +324,10 @@ export function createApiService({
       return mapMessage(await post(`/channels/${id}/messages`, { body }))
     },
     // UC9. Resolves after the server has paused or resumed live delivery.
-    async setStatus(status) {
-      user = mapUser(await patch('/account/status', { status }))
-      return user
-    },
+    setStatus: status => updateAccount('/account/status', { status }),
     // UC8.
-    async setNotificationMode(mode) {
-      user = mapUser(await patch('/account/notifications', { mode }))
-      return user
-    },
+    setNotificationMode: mode =>
+      updateAccount('/account/notifications', { mode }),
     // UC8: messages from others since `cursor`. null = "start now" baseline.
     async incoming(cursor = null) {
       if (cursor === null) return { items: [], cursor: inboxSeq }

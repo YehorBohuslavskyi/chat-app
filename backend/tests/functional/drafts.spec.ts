@@ -120,6 +120,22 @@ test.group('UC11: typing and live drafts', (group) => {
     assert.deepEqual(await draftsOf(b, channel.id), [])
   })
 
+  test('closing the typing tab clears its draft even if another tab stays open', async ({
+    assert,
+  }) => {
+    const { alice, bob, channel } = await room2()
+    const a = await connectAs(alice)
+    await connectAs(alice)
+    const b = await connectAs(bob)
+    const edited = next<Draft>(b, 'draft')
+    a.emit('draft:set', { channelId: channel.id, text: 'only this tab is typing' })
+    await edited
+    const cleared = next<Draft>(b, 'draft')
+    a.disconnect()
+    assert.equal(await textOf(cleared), '')
+    assert.deepEqual(await draftsOf(b, channel.id), [])
+  })
+
   test('offline users neither see drafts nor leave drafts behind', async ({ client, assert }) => {
     const { alice, bob, channel } = await room2()
     const a = await connectAs(alice)

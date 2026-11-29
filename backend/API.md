@@ -80,9 +80,12 @@ Connect with `io(url, { auth: { token: '<access token>' } })`. Invalid tokens ge
 | `channel:removed` | `{ channelId }` | You lost access, or the channel was deleted |
 | `members:changed` | `{ channelId }` | Membership of an open channel changed |
 | `presence` | `{ userId, status }` | Visible status of someone sharing a channel with you (UC10) |
+| `account:changed` | `{ status, notificationMode }` | Settings changes reach all account tabs; initial snapshot goes only to the connecting tab before `ready` |
 | `draft` | `{ channelId, user, text, updatedAt }` | Another member's draft changed; `text: ''` = stopped typing (UC11) |
 
-Client → server: `draft:set { channelId, text }` (every edit, throttled by the client) and `drafts:get { channelId }` with acknowledgement (current drafts of others). Both are ignored for channels the socket is not subscribed to. Details: `../docs/uc11.md`.
+Client → server: `draft:set { channelId, text }` (every edit, in order) and `drafts:get { channelId }` with acknowledgement (current drafts of others). Both are ignored for channels the socket is not subscribed to. Drafts expire after 30 seconds without an edit and clear when the typing socket closes, including when another tab stays connected. Details: `../docs/uc11.md`.
+
+Creating, joining or being invited to a channel does not subscribe an offline account. The web server runs channel expiry at startup and hourly, publishing committed removals in that same process. Run one backend process; multiple processes require a shared event transport and presence/draft storage.
 
 Logout disconnects all sockets opened with that token.
 

@@ -5,7 +5,9 @@ import { isAddressed, messageParts } from '../utils/mentions.js'
 const props = defineProps({ message: Object, members: Array, user: Object })
 const parts = computed(() => messageParts(props.message.body, props.members))
 const addressed = computed(() =>
-  isAddressed(props.message.body, props.user, props.members)
+  Array.isArray(props.message.mentions)
+    ? props.message.mentions.includes(props.user?.id)
+    : isAddressed(props.message.body, props.user, props.members)
 )
 const time = computed(() =>
   new Date(props.message.createdAt).toLocaleTimeString([], {

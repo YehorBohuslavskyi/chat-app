@@ -1,5 +1,7 @@
 # Report: messages and live behaviour (UC3, UC6–UC11)
 
+> Historical implementation report. The later [code review and UAT matrix](REVIEW_UAT.md) records additional fixes, the PWA build, and the checks still pending. The test counts below are prior reported results, not final acceptance of the revised code.
+
 *Your part of the chat app, as of 2026-11-29. Branch `dev`, **not pushed**.*
 
 ## 1. Result in one paragraph
@@ -145,14 +147,14 @@ Use two windows: **A** = normal, **B** = private. Both users are in one channel.
 ## 8. Known limits (fine for the assignment, worth knowing)
 
 - **One backend process.** Socket rooms, presence counts and drafts live in memory. Several processes would need the Socket.IO Redis adapter.
-- **`channels:expire` as a separate cron process** deletes channels, but its deletions aren't pushed live. Clients see them on their next reconnect or focus.
+- **Updated by review:** the web server now expires channels at startup and hourly, publishing deletions live. The standalone `channels:expire` command still has no shared transport to other processes.
 - **No notifications for catch-up.** Messages fetched after being offline or away appear in the app without a burst of notifications (deliberate; see [uc8.md](uc8.md)).
-- **Self-mention.** The frontend highlights "mentioned you" when you write `@yourself`, but the server doesn't store it, so no notification is sent.
+- **Updated by review:** recipient highlighting now follows the server's stored mention IDs, including ignoring self-mentions.
 - **The typing indicator hides a draft** after 30 seconds without an edit. This comes from the prototype component.
 - **Messages use the query builder, not Lucid models.** This matches the existing channel code.
 
 ## 9. Still open for final delivery (outside this checklist)
 
-- **PWA installation:** `quasar build -m pwa`, then test the install prompt. The assignment requires it; it isn't part of the messaging and live-behaviour checklist.
+- **PWA installation:** the review adds manifest/icons and a native shell worker to `npm run build --prefix frontend`. Browser installation still needs validation; see [REVIEW_UAT.md](REVIEW_UAT.md).
 - Push `dev` and agree with your teammate on merging to `main`.
 - Each teammate should be able to explain the other's half. The docs in `docs/` are written for that.

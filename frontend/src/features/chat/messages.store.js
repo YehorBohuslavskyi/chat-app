@@ -99,7 +99,9 @@ export const useMessagesStore = defineStore('messages', () => {
   // loaded; an unopened channel fetches its history when it is opened.
   function receive(message) {
     const state = byChannel.value[message.channelId]
-    if (state?.loaded) applyLive(state, message)
+    // A history read can overlap delivery. Keep messages received while that
+    // first page is in flight, then merge the response instead of losing them.
+    if (state) applyLive(state, message)
   }
   function reset() {
     generation++
