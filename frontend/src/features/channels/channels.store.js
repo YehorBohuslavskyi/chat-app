@@ -122,7 +122,13 @@ export const useChannelsStore = defineStore('channels', () => {
     await select(activeId.value)
     error.value = ''
   }
-  // Live member/presence change: update the open channel's list in place.
+  // UC10: a member's visible status changed; no request needed.
+  function applyPresence(userId, status) {
+    members.value = members.value.map(member =>
+      member.id === userId ? { ...member, status } : member
+    )
+  }
+  // Live member change: update the open channel's list in place.
   async function refreshMembers(id) {
     if (!id || id !== activeId.value) return
     const ticket = selection
@@ -160,6 +166,7 @@ export const useChannelsStore = defineStore('channels', () => {
     revoke,
     sync,
     refreshMembers,
+    applyPresence,
     simulateInactivity,
     reset
   }

@@ -7,6 +7,7 @@ import db from '@adonisjs/lucid/services/db'
 import User from '#models/user'
 import { channelEvents, type ChannelEvent } from '#services/channel_events'
 import { messageEvents, type MessageDto } from '#services/message_service'
+import { presence } from '#services/presence'
 
 /*
  * Real-time layer (Socket.IO on the same HTTP server and port as the API).
@@ -94,15 +95,33 @@ export class Realtime {
   private async onConnection(socket: Socket) {
     const user: SocketUser = socket.data.user
     socket.join(userRoom(user.id))
+    const first = presence.connect(user.id)
+    socket.on('disconnect', () => {
+      // UC10: the last closed connection makes the user appear offline.
+      if (presence.disconnect(user.id)) this.publishPresence(user.id).catch(() => {})
+    })
     try {
       await this.joinChannels(socket, user.id)
       // Tells the client its rooms are in place: it now reconciles over HTTP,
       // and anything committed after this point arrives live.
       socket.emit('ready')
+      if (first) await this.publishPresence(user.id)
     } catch (error) {
       logger.error({ err: error }, 'Could not join channel rooms')
       socket.disconnect(true)
     }
+  }
+
+  // UC10: tell everyone who shares a channel with the user what others see now.
+  async publishPresence(userId: number) {
+    const io = this.io
+    if (!io) return
+    const user = await db.from('users').where('id', userId).select('status').first()
+    if (!user) return
+    const payload = { userId, status: presence.effective(userId, user.status) }
+    const rows = await db.from('channel_members').where('user_id', userId).select('channel_id')
+    const rooms = rows.map((row) => channelRoom(Number(row.channel_id)))
+    io.to([...rooms, userRoom(userId)]).emit('presence', payload)
   }
 
   // Joins the rooms of the user's current memberships, unless the user is
@@ -141,6 +160,7 @@ export class Realtime {
       // Rooms are back: the client catches up everything missed while offline.
       io.to(userRoom(userId)).emit('ready')
     }
+    await this.publishPresence(userId)
   }
 
   private onChannelEvent(event: ChannelEvent) {

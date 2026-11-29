@@ -3,6 +3,7 @@ import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import { Exception } from '@adonisjs/core/exceptions'
 import { DateTime } from 'luxon'
 import { publishChannelEvents, type ChannelEvent } from '#services/channel_events'
+import { presence } from '#services/presence'
 
 export interface ChannelRow {
   id: number
@@ -213,7 +214,7 @@ export default class ChannelService {
         .from('users as u')
         .join('channel_members as m', 'u.id', 'm.user_id')
         .where('m.channel_id', channelId)
-        .select('u.id', 'u.nickname', 'u.first_name', 'u.last_name')
+        .select('u.id', 'u.nickname', 'u.first_name', 'u.last_name', 'u.status')
         .orderBy('u.nickname')
       return users.map((user) => ({
         id: user.id,
@@ -221,6 +222,8 @@ export default class ChannelService {
         firstName: user.first_name,
         lastName: user.last_name,
         isAdmin: user.id === channel.admin_id,
+        // UC10: chosen status while connected, otherwise offline.
+        status: presence.effective(user.id, user.status),
       }))
     })
   }

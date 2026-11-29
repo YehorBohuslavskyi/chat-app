@@ -249,7 +249,14 @@ export function createApiService({
     onExternalChange(listener) {
       if (!realtime) return () => {}
       return realtime.on((kind, payload) =>
-        listener(kind, kind === 'message' ? mapMessage(payload) : payload)
+        listener(
+          kind,
+          kind === 'message'
+            ? mapMessage(payload)
+            : kind === 'presence'
+              ? { userId: String(payload.userId), status: payload.status }
+              : payload
+        )
       )
     },
     async messageHistory(id, { before = null, after = null, limit = 20 } = {}) {

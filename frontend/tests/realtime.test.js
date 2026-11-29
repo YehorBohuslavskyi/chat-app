@@ -91,3 +91,16 @@ test('socket events reach listeners; messages are mapped like history items', as
   assert.deepEqual(seen[1], ['channel-removed', { channelId: 2 }])
   assert.equal(seen[2][0], 'ready')
 })
+
+test('presence events carry string user ids for the member list', async () => {
+  const { factory, sockets } = fakeSocketFactory()
+  const service = createApiService({
+    realtime: createRealtime({ factory }),
+    fetcher: async () => response({ user: profile, token: 'tok' })
+  })
+  await service.login({ email: 'a@example.com', password: 'x' })
+  const seen = []
+  service.onExternalChange((kind, payload) => seen.push([kind, payload]))
+  sockets[0].fire('presence', { userId: 3, status: 'dnd' })
+  assert.deepEqual(seen, [['presence', { userId: '3', status: 'dnd' }]])
+})

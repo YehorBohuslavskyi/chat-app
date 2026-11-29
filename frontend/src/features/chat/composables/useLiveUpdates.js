@@ -88,6 +88,9 @@ export function useLiveUpdates() {
       case 'members':
         channels.refreshMembers(String(payload?.channelId))
         break
+      case 'presence':
+        channels.applyPresence(payload.userId, payload.status)
+        break
     }
   }
 

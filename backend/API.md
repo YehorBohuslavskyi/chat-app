@@ -1,4 +1,4 @@
-# Backend foundation API
+﻿# Backend foundation API
 
 Implemented scope: accounts, channels, membership, moderation and expiration. The frontend now uses these APIs by default; message/presence/live endpoints belong to the teammate's half.
 
@@ -15,7 +15,7 @@ Base path: `/api/v1`. Send JSON with `Content-Type: application/json`. Protected
 
 The logout response retains the original starter format. User fields: `id`, `firstName`, `lastName`, `nickname`, `fullName` (compatibility), `email`, `initials`, `createdAt`, `updatedAt`.
 
-Names are trimmed; nicknames and emails are lowercased. Nicknames/channel names are 2–32 characters matching `[a-z0-9][a-z0-9_-]*`. First/last names are required and at most 100 characters each. Passwords retain the starter's 8–32 character rule. Login does not trim or lowercase passwords.
+Names are trimmed; nicknames and emails are lowercased. Nicknames/channel names are 2â€“32 characters matching `[a-z0-9][a-z0-9_-]*`. First/last names are required and at most 100 characters each. Passwords retain the starter's 8â€“32 character rule. Login does not trim or lowercase passwords.
 
 Existing starter accounts are preserved by an additive migration. Their nicknames become `legacy-<id>`, their previous full name is retained and copied (up to 100 characters) to `first_name`, and `last_name` remains empty. New registrations require both names. Existing account data is not moved from SQLite to Supabase automatically.
 
@@ -23,17 +23,17 @@ Existing starter accounts are preserved by an additive migration. Their nickname
 
 | Method | Path | Request | Result data |
 | --- | --- | --- | --- |
-| GET | `/channels` | — | Current memberships, unseen invitations first |
+| GET | `/channels` | â€” | Current memberships, unseen invitations first |
 | GET | `/channels/discover?q=name` | Optional search, max 32 characters | Up to 50 matching public channels with `isMember`; excludes expired channels and channels where the caller is banned |
 | POST | `/channels` | `name`, `type` (`public`/`private`), optional `description` (max 160) | Created channel, 201; duplicate name 409 |
 | POST | `/channels/join` | `name`, optional `type` (default public) | Joined or created channel |
-| GET | `/channels/:id/members` | — | Member IDs, nicknames, names and `isAdmin` |
-| POST | `/channels/:id/seen` | — | `{ seen: true }` |
+| GET | `/channels/:id/members` | â€” | Member IDs, nicknames, names and `isAdmin` |
+| POST | `/channels/:id/seen` | â€” | `{ seen: true }` |
 | POST | `/channels/:id/invite` | `nickname` | `{ userId, invited, restored }` |
 | POST | `/channels/:id/revoke` | `nickname` | `{ removed: true }` |
 | POST | `/channels/:id/kick` | `nickname` | `{ banned, votes }` |
-| POST | `/channels/:id/leave` | — | `{ deleted }`; administrator leave deletes the channel |
-| DELETE | `/channels/:id` | — | Administrator-only deletion, `{ deleted: true }` |
+| POST | `/channels/:id/leave` | â€” | `{ deleted }`; administrator leave deletes the channel |
+| DELETE | `/channels/:id` | â€” | Administrator-only deletion, `{ deleted: true }` |
 | POST | `/commands` | `command`, optional `channelId` | Corresponding operation's data |
 
 Channel fields: `id`, `name`, `description`, `type`, `adminId`, `createdAt`, `lastMessageAt`. The list also includes `invitedAt` and `invitationSeen`. PostgreSQL dates are serialized as ISO date strings. SQLite is used for isolated tests only; its raw numeric timestamps are not the frontend contract.
@@ -48,23 +48,24 @@ Typical errors: 401 unauthenticated, 403 `E_NOT_MEMBER`/`E_NOT_ADMIN`/`E_BANNED`
 
 ## Messages (all authenticated, members only)
 
-- `POST /api/v1/channels/:id/messages` with `{ "body": "..." }` → `201 { data: message }`.
-  - `body` is trimmed and must be 1–4000 characters (422 otherwise).
+- `POST /api/v1/channels/:id/messages` with `{ "body": "..." }` â†’ `201 { data: message }`.
+  - `body` is trimmed and must be 1â€“4000 characters (422 otherwise).
   - Message: `id`, `channelId`, `senderId`, `body`, `createdAt` (ISO), `sender` (`id`, `nickname`, `firstName`, `lastName`), `mentions` (user IDs).
   - `@nickname` mentions use the same pattern as the frontend (`(?<![\w@])@name`, case-insensitive). Only current channel members other than the sender are stored in `message_mentions`.
   - The message, its mentions and `channels.last_message_at` are saved in one transaction under the channel lock (`ChannelService.withMember`).
   - Errors: 401 unauthenticated, 403 `E_NOT_MEMBER`, 404 `E_CHANNEL_NOT_FOUND` (also for expired channels), 422 validation.
-- `GET /api/v1/channels/:id/messages?limit=20[&before=<id>|&after=<id>]` → `{ data: { items, hasMore } }`.
+- `GET /api/v1/channels/:id/messages?limit=20[&before=<id>|&after=<id>]` â†’ `{ data: { items, hasMore } }`.
   - No cursor: the newest `limit` messages. `before`: the page just older than that id. `after`: messages newer than that id (catch-up). Not both at once.
-  - `limit` is 1–50 (default 20). `items` are always oldest first, in the same shape as above.
+  - `limit` is 1â€“50 (default 20). `items` are always oldest first, in the same shape as above.
   - Same errors as sending.
   - Used on (re)connect and focus to catch up; live messages arrive over the socket (below).
 
 ## Status and notification preference (UC8/UC9)
 
-- `PATCH /api/v1/account/status` with `{ "status": "online" | "dnd" | "offline" }` → profile.
-- `PATCH /api/v1/account/notifications` with `{ "mode": "all" | "mentions" }` → profile.
+- `PATCH /api/v1/account/status` with `{ "status": "online" | "dnd" | "offline" }` â†’ profile.
+- `PATCH /api/v1/account/notifications` with `{ "mode": "all" | "mentions" }` â†’ profile.
 - Profile, signup and login responses include `status` and `notificationMode`.
+- Member lists include `status`: the chosen status while the user has an open socket, otherwise `offline` (UC10, `../docs/uc10.md`).
 - Offline removes the user's sockets from all channel rooms (nothing is delivered live). Leaving offline rejoins them before the response, then emits `ready`. Details: `../docs/uc9.md`.
 
 ## Real-time (Socket.IO, same host and port)
@@ -78,6 +79,7 @@ Connect with `io(url, { auth: { token: '<access token>' } })`. Invalid tokens ge
 | `channels:changed` | none | Your channel list changed (created, joined, invited) |
 | `channel:removed` | `{ channelId }` | You lost access, or the channel was deleted |
 | `members:changed` | `{ channelId }` | Membership of an open channel changed |
+| `presence` | `{ userId, status }` | Visible status of someone sharing a channel with you (UC10) |
 
 Logout disconnects all sockets opened with that token.
 
