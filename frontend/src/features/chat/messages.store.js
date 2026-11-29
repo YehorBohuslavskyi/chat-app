@@ -1,6 +1,13 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { workspaceService } from '../../services/index.js'
+import {
+  applyCatchUp,
+  applyLive,
+  applyNewest,
+  applyOlder,
+  emptyHistory
+} from './utils/history.js'
 
 const pageSize = 20
 
@@ -8,22 +15,7 @@ export const useMessagesStore = defineStore('messages', () => {
   const byChannel = ref({})
   let generation = 0
   const revisions = new Map()
-  const stateFor = id =>
-    (byChannel.value[id] ||= {
-      items: [],
-      loading: false,
-      loaded: false,
-      error: '',
-      hasMore: false,
-      loadingOlder: false,
-      olderError: ''
-    })
-
-  const merge = (state, items) => {
-    state.items = Array.from(
-      new Map([...items, ...state.items].map(item => [item.id, item])).values()
-    ).sort((a, b) => a.id - b.id)
-  }
+  const stateFor = id => (byChannel.value[id] ||= emptyHistory())
 
   const guard = id => {
     const ticket = generation
@@ -41,9 +33,7 @@ export const useMessagesStore = defineStore('messages', () => {
         limit: pageSize
       })
       if (!current()) return
-      merge(state, result.items)
-      state.hasMore = result.hasMore
-      state.loaded = true
+      applyNewest(state, result)
     } catch (cause) {
       if (current()) state.error = cause.message
     } finally {
@@ -63,8 +53,7 @@ export const useMessagesStore = defineStore('messages', () => {
         limit: pageSize
       })
       if (!current()) return
-      merge(state, result.items)
-      state.hasMore = result.hasMore
+      applyOlder(state, result)
     } catch (cause) {
       if (current()) state.olderError = cause.message
     } finally {
@@ -72,6 +61,7 @@ export const useMessagesStore = defineStore('messages', () => {
     }
   }
 
+  // Fetch everything after the confirmed cursor (reconnect, back online, focus).
   async function catchUp(id) {
     const state = stateFor(id)
     if (!state.loaded) return
@@ -79,11 +69,11 @@ export const useMessagesStore = defineStore('messages', () => {
     let hasMore = true
     while (hasMore) {
       const result = await workspaceService.messageHistory(id, {
-        after: state.items.at(-1)?.id ?? 0,
+        after: state.cursor ?? 0,
         limit: 50
       })
       if (!current()) return
-      merge(state, result.items)
+      applyCatchUp(state, result)
       hasMore = result.hasMore
     }
   }
@@ -103,15 +93,13 @@ export const useMessagesStore = defineStore('messages', () => {
     const current = guard(id)
     const message = await workspaceService.sendMessage(id, body)
     if (!current()) return
-    const state = stateFor(id)
-    if (!state.items.some(item => item.id === message.id))
-      state.items.push(message)
+    applyLive(stateFor(id), message)
   }
   // A live message from the socket. Merged only into channels whose history is
   // loaded; an unopened channel fetches its history when it is opened.
   function receive(message) {
     const state = byChannel.value[message.channelId]
-    if (state?.loaded) merge(state, [message])
+    if (state?.loaded) applyLive(state, message)
   }
   function reset() {
     generation++

@@ -142,6 +142,45 @@ test.group('Messages: sending', (group) => {
     both.assertStatus(422)
   })
 
+  test('catch-up after a confirmed id returns every later message once, in order', async ({
+    assert,
+  }) => {
+    const service = new ChannelService()
+    const messageService = new MessageService()
+    const admin = await user()
+    const member = await user()
+    const channel = await service.create(admin.id, { name: 'catchup-room', type: 'public' })
+    await service.join(member.id, channel.name)
+    const first = await messageService.send(channel.id, admin.id, 'before')
+
+    // Concurrent senders: each send takes the channel lock, so ids commit in order.
+    const sent = await Promise.all(
+      Array.from({ length: 8 }, (_, index) =>
+        messageService.send(channel.id, index % 2 ? admin.id : member.id, `burst ${index}`)
+      )
+    )
+    const expected = sent.map((message) => message.id).sort((a, b) => a - b)
+
+    const page = await messageService.history(channel.id, member.id, { after: first.id, limit: 50 })
+    assert.deepEqual(
+      page.items.map((item) => item.id),
+      expected
+    )
+    assert.isFalse(page.hasMore)
+
+    // Paging catch-up in small steps also loses nothing.
+    const collected: number[] = []
+    let cursor = first.id
+    let more = true
+    while (more) {
+      const step = await messageService.history(channel.id, member.id, { after: cursor, limit: 3 })
+      collected.push(...step.items.map((item) => item.id))
+      cursor = step.items.at(-1)?.id ?? cursor
+      more = step.hasMore
+    }
+    assert.deepEqual(collected, expected)
+  })
+
   test('deleting a channel deletes its messages and mentions', async ({ assert }) => {
     const service = new ChannelService()
     const admin = await user()
