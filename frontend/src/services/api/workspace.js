@@ -102,7 +102,8 @@ export function createApiService({
     id: String(value.id),
     nickName: value.nickname,
     color: '#7061c7',
-    status: null
+    status: value.status ?? null,
+    notifications: value.notificationMode ?? 'all'
   })
   function mapChannel(value) {
     const id = String(value.id)
@@ -139,6 +140,7 @@ export function createApiService({
     return user
   }
   const post = (path, body) => request(path, { method: 'POST', body })
+  const patch = (path, body) => request(path, { method: 'PATCH', body })
   const unavailable = async () => {
     throw new Error('This feature is not available yet.')
   }
@@ -260,8 +262,16 @@ export function createApiService({
     async sendMessage(id, body) {
       return mapMessage(await post(`/channels/${id}/messages`, { body }))
     },
-    setStatus: unavailable,
-    setNotificationMode: unavailable,
+    // UC9. Resolves after the server has paused or resumed live delivery.
+    async setStatus(status) {
+      user = mapUser(await patch('/account/status', { status }))
+      return user
+    },
+    // UC8.
+    async setNotificationMode(mode) {
+      user = mapUser(await patch('/account/notifications', { mode }))
+      return user
+    },
     incoming: unavailable,
     drafts: unavailable,
     setDraft: unavailable,

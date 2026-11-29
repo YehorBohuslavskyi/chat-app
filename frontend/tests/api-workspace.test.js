@@ -1,4 +1,4 @@
-import { test } from 'node:test'
+﻿import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createApiService } from '../src/services/api/workspace.js'
 
@@ -147,7 +147,7 @@ test('moderation adapts outcomes and features without a backend never report suc
     needed: 3
   })
   assert.equal(input.nickname, 'ada')
-  await assert.rejects(service.setStatus('dnd'), /not available/)
+  await assert.rejects(service.simulateIncoming('2'), /not available/)
 })
 
 test('messages: send and history map backend payloads and pass cursors', async () => {
@@ -184,4 +184,28 @@ test('messages: send and history map backend payloads and pass cursors', async (
   assert.equal(page.items[0].sender.firstName, 'Ada')
   await service.messageHistory('2', { after: 0, limit: 50 })
   assert.equal(requests[2].url, '/api/v1/channels/2/messages?limit=50&after=0')
+})
+
+test('status and notification preference are saved through the API and mapped', async () => {
+  const requests = []
+  const service = createApiService({
+    fetcher: async (url, options) => {
+      requests.push({ url, ...options })
+      const body = JSON.parse(options.body)
+      return response({
+        ...profile,
+        status: body.status ?? 'online',
+        notificationMode: body.mode ?? 'all'
+      })
+    }
+  })
+  const offline = await service.setStatus('offline')
+  assert.equal(requests[0].method, 'PATCH')
+  assert.equal(requests[0].url, '/api/v1/account/status')
+  assert.equal(offline.status, 'offline')
+  const mentions = await service.setNotificationMode('mentions')
+  assert.equal(requests[1].url, '/api/v1/account/notifications')
+  assert.deepEqual(JSON.parse(requests[1].body), { mode: 'mentions' })
+  assert.equal(mentions.notifications, 'mentions')
+  assert.equal(service.sessionUser().notifications, 'mentions')
 })

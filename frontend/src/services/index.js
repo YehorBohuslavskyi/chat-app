@@ -18,7 +18,7 @@ try {
 export const isDemo = import.meta.env.WORKSPACE_MODE === 'demo'
 export const capabilities = {
   messages: true,
-  presence: isDemo,
+  presence: true,
   notifications: isDemo,
   drafts: isDemo
 }

@@ -60,6 +60,13 @@ Typical errors: 401 unauthenticated, 403 `E_NOT_MEMBER`/`E_NOT_ADMIN`/`E_BANNED`
   - Same errors as sending.
   - Used on (re)connect and focus to catch up; live messages arrive over the socket (below).
 
+## Status and notification preference (UC8/UC9)
+
+- `PATCH /api/v1/account/status` with `{ "status": "online" | "dnd" | "offline" }` → profile.
+- `PATCH /api/v1/account/notifications` with `{ "mode": "all" | "mentions" }` → profile.
+- Profile, signup and login responses include `status` and `notificationMode`.
+- Offline removes the user's sockets from all channel rooms (nothing is delivered live). Leaving offline rejoins them before the response, then emits `ready`. Details: `../docs/uc9.md`.
+
 ## Real-time (Socket.IO, same host and port)
 
 Connect with `io(url, { auth: { token: '<access token>' } })`. Invalid tokens get `connect_error` with message `E_UNAUTHORIZED`. Rooms are assigned by the server from committed membership; clients cannot subscribe themselves. Details: `../docs/live-1-transport.md`.

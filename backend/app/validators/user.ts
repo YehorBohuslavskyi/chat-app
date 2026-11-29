@@ -19,6 +19,14 @@ export const signupValidator = vine.create({
   passwordConfirmation: password().sameAs('password'),
 })
 
+export const statusValidator = vine.create({
+  status: vine.enum(['online', 'dnd', 'offline']),
+})
+
+export const notificationModeValidator = vine.create({
+  mode: vine.enum(['all', 'mentions']),
+})
+
 export const loginValidator = vine.create({
   email: email(),
   password: vine.string(),

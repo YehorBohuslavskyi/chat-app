@@ -1,5 +1,6 @@
-import type { Server as HttpServer } from 'node:http'
-import { Server, type Socket } from 'socket.io'
+﻿import type { Server as HttpServer } from 'node:http'
+import { Server, type RemoteSocket, type Socket } from 'socket.io'
+import type { UserStatus } from '#models/user'
 import { Secret } from '@adonisjs/core/helpers'
 import logger from '@adonisjs/core/services/logger'
 import db from '@adonisjs/lucid/services/db'
@@ -25,6 +26,9 @@ export interface SocketUser {
   firstName: string
   lastName: string
 }
+
+// A local socket (on connect) or one fetched with fetchSockets() (status changes).
+type AnySocket = Socket | RemoteSocket<any, any>
 
 export const userRoom = (id: number) => `user:${id}`
 export const channelRoom = (id: number) => `channel:${id}`
@@ -101,17 +105,42 @@ export class Realtime {
     }
   }
 
-  // Joins the rooms of the user's current memberships. If a membership event
-  // commits while the read is running, the read may be stale, so read again.
-  async joinChannels(socket: Socket, userId: number) {
+  // Joins the rooms of the user's current memberships, unless the user is
+  // offline (UC9: offline receives nothing live). If a membership or status
+  // change commits while the read is running, the read may be stale: read again.
+  async joinChannels(socket: AnySocket, userId: number) {
     let ids: number[]
     let seen: number
     do {
       seen = this.epoch
-      const rows = await db.from('channel_members').where('user_id', userId).select('channel_id')
+      const user = await db.from('users').where('id', userId).select('status').first()
+      const rows =
+        user && user.status !== 'offline'
+          ? await db.from('channel_members').where('user_id', userId).select('channel_id')
+          : []
       ids = rows.map((row) => Number(row.channel_id))
     } while (seen !== this.epoch)
-    if (socket.connected) socket.join(ids.map(channelRoom))
+    if ('connected' in socket && !socket.connected) return
+    socket.join(ids.map(channelRoom))
+  }
+
+  private leaveChannels(socket: AnySocket) {
+    for (const room of [...socket.rooms]) if (room.startsWith('channel:')) socket.leave(room)
+  }
+
+  // UC9: called after the new status is saved.
+  async statusChanged(userId: number, previous: UserStatus, status: UserStatus) {
+    this.epoch++
+    const io = this.io
+    if (!io || previous === status) return
+    const sockets = await io.in(userRoom(userId)).fetchSockets()
+    if (status === 'offline') {
+      for (const socket of sockets) this.leaveChannels(socket)
+    } else if (previous === 'offline') {
+      for (const socket of sockets) await this.joinChannels(socket, userId)
+      // Rooms are back: the client catches up everything missed while offline.
+      io.to(userRoom(userId)).emit('ready')
+    }
   }
 
   private onChannelEvent(event: ChannelEvent) {

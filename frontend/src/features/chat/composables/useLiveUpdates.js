@@ -28,6 +28,8 @@ export function useLiveUpdates() {
     syncing = true
     try {
       if (!isDemo) {
+        // UC9: offline receives nothing; reconciliation waits for going online.
+        if (auth.user.status === 'offline') return
         await channels.sync()
         await messages.catchUpAll()
         return
