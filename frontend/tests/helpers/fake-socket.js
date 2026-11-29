@@ -8,6 +8,11 @@ export function fakeSocketFactory() {
       options,
       connected: true,
       emitted: [],
+      // Test-provided responses for emitWithAck: { eventName: data => reply }
+      acks: {},
+      timeout() {
+        return { emitWithAck: async (event, data) => socket.acks[event]?.(data) }
+      },
       on(event, handler) {
         handlers.set(event, handler)
         return socket

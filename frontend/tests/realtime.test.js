@@ -72,3 +72,38 @@ test('presence events carry string user ids for the member list', async () => {
   sockets[0].fire('presence', { userId: 3, status: 'dnd' })
   assert.deepEqual(seen, [['presence', { userId: '3', status: 'dnd' }]])
 })
+
+test('drafts: edits are sent, current drafts are requested, live drafts are mapped', async () => {
+  const { factory, sockets } = fakeSocketFactory()
+  const service = createApiService({
+    realtime: createRealtime({ factory }),
+    fetcher: async () => response({ user: profile, token: 'tok' })
+  })
+  await service.login({ email: 'a@example.com', password: 'x' })
+  const socket = sockets[0]
+  const draft = {
+    channelId: 2,
+    user: { id: 3, nickname: 'bob', firstName: 'Bob', lastName: 'B' },
+    text: 'half',
+    updatedAt: '2026-11-29T10:00:00.000Z'
+  }
+  socket.acks['drafts:get'] = data => (data.channelId === 2 ? [draft] : [])
+
+  await service.setDraft('2', 'hel')
+  assert.deepEqual(socket.emitted.at(-1), ['draft:set', { channelId: 2, text: 'hel' }])
+
+  const list = await service.drafts('2')
+  assert.equal(list[0].user.nickName, 'bob')
+  assert.equal(list[0].channelId, '2')
+  assert.equal(list[0].text, 'half')
+
+  const seen = []
+  service.onExternalChange((kind, payload) => seen.push([kind, payload]))
+  socket.fire('draft', { ...draft, text: '' })
+  assert.equal(seen[0][0], 'draft')
+  assert.equal(seen[0][1].user.id, '3')
+  assert.equal(seen[0][1].text, '')
+
+  socket.connected = false
+  assert.deepEqual(await service.drafts('2'), [])
+})

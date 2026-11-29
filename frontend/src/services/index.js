@@ -20,7 +20,7 @@ export const capabilities = {
   messages: true,
   presence: true,
   notifications: true,
-  drafts: isDemo
+  drafts: true
 }
 export const workspaceService = isDemo
   ? createMockService({ storage, session })

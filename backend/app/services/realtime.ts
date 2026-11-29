@@ -31,6 +31,16 @@ export interface SocketUser {
 // A local socket (on connect) or one fetched with fetchSockets() (status changes).
 type AnySocket = Socket | RemoteSocket<any, any>
 
+// UC11: an unsent draft. Kept in memory only; never stored in the database.
+export interface DraftPayload {
+  channelId: number
+  user: SocketUser
+  text: string // '' = no longer typing (sent, deleted, left, went offline)
+  updatedAt: string
+}
+
+const maxDraftLength = 4000
+
 export const userRoom = (id: number) => `user:${id}`
 export const channelRoom = (id: number) => `channel:${id}`
 
@@ -40,6 +50,8 @@ export class Realtime {
   // that its membership read may be stale and read again (see joinChannels).
   private epoch = 0
   private listeners: Array<() => void> = []
+  // channelId → userId → current draft
+  private drafts = new Map<number, Map<number, DraftPayload>>()
 
   attach(httpServer: HttpServer, options: { corsOrigin?: string[] } = {}) {
     if (this.io) return this.io
@@ -98,7 +110,14 @@ export class Realtime {
     const first = presence.connect(user.id)
     socket.on('disconnect', () => {
       // UC10: the last closed connection makes the user appear offline.
-      if (presence.disconnect(user.id)) this.publishPresence(user.id).catch(() => {})
+      if (presence.disconnect(user.id)) {
+        this.clearUserDrafts(user.id) // UC11: nobody types without a connection
+        this.publishPresence(user.id).catch(() => {})
+      }
+    })
+    socket.on('draft:set', (input: unknown) => this.setDraft(socket, input))
+    socket.on('drafts:get', (input: unknown, ack: unknown) => {
+      if (typeof ack === 'function') ack(this.listDrafts(socket, input))
     })
     try {
       await this.joinChannels(socket, user.id)
@@ -154,6 +173,7 @@ export class Realtime {
     if (!io || previous === status) return
     const sockets = await io.in(userRoom(userId)).fetchSockets()
     if (status === 'offline') {
+      this.clearUserDrafts(userId) // UC11: offline users are not typing
       for (const socket of sockets) this.leaveChannels(socket)
     } else if (previous === 'offline') {
       for (const socket of sockets) await this.joinChannels(socket, userId)
@@ -181,18 +201,75 @@ export class Realtime {
       case 'member.removed':
         // Leave first, so the removed user gets nothing more from this channel.
         io.in(userRoom(event.userId)).socketsLeave(room)
+        this.clearDraft(event.channelId, event.userId)
         io.to(userRoom(event.userId)).emit('channel:removed', { channelId: event.channelId })
         io.to(room).emit('members:changed', { channelId: event.channelId })
         break
       case 'channel.deleted':
         io.to(room).emit('channel:removed', { channelId: event.channelId })
         io.in(room).socketsLeave(room)
+        this.drafts.delete(event.channelId)
         break
     }
   }
 
   publishMessage(message: MessageDto) {
     this.io?.to(channelRoom(message.channelId)).emit('message', message)
+    // UC11: the draft became a message.
+    this.clearDraft(message.channelId, message.senderId)
+  }
+
+  /*
+   * UC11: typing and live drafts.
+   * Authorization is room membership: a socket is in `channel:<id>` only if the
+   * user is a current member and not offline. Drafts go to the room, except to
+   * the author's own sockets.
+   */
+  private setDraft(socket: Socket, input: unknown) {
+    const { channelId, text } = (input ?? {}) as { channelId?: unknown; text?: unknown }
+    if (!Number.isSafeInteger(channelId) || typeof text !== 'string') return
+    const id = channelId as number
+    if (!socket.rooms.has(channelRoom(id))) return
+    const user: SocketUser = socket.data.user
+    const value = text.slice(0, maxDraftLength)
+    if (!value.trim()) return this.clearDraft(id, user.id)
+
+    const draft: DraftPayload = {
+      channelId: id,
+      user,
+      text: value,
+      updatedAt: new Date().toISOString(),
+    }
+    let channel = this.drafts.get(id)
+    if (!channel) this.drafts.set(id, (channel = new Map()))
+    channel.set(user.id, draft)
+    this.io?.to(channelRoom(id)).except(userRoom(user.id)).emit('draft', draft)
+  }
+
+  // Current drafts of a channel for a socket that just opened it.
+  private listDrafts(socket: Socket, input: unknown): DraftPayload[] {
+    const channelId = (input as { channelId?: unknown } | undefined)?.channelId
+    if (!Number.isSafeInteger(channelId)) return []
+    const id = channelId as number
+    if (!socket.rooms.has(channelRoom(id))) return []
+    const own = (socket.data.user as SocketUser).id
+    return [...(this.drafts.get(id)?.values() ?? [])].filter((draft) => draft.user.id !== own)
+  }
+
+  private clearDraft(channelId: number, userId: number) {
+    const channel = this.drafts.get(channelId)
+    const draft = channel?.get(userId)
+    if (!channel || !draft) return
+    channel.delete(userId)
+    if (!channel.size) this.drafts.delete(channelId)
+    this.io
+      ?.to(channelRoom(channelId))
+      .except(userRoom(userId))
+      .emit('draft', { ...draft, text: '', updatedAt: new Date().toISOString() })
+  }
+
+  private clearUserDrafts(userId: number) {
+    for (const channelId of [...this.drafts.keys()]) this.clearDraft(channelId, userId)
   }
 
   // Logout revokes the token; sockets opened with it must not outlive it.

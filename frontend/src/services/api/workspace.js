@@ -126,6 +126,12 @@ export function createApiService({
     sender: mapUser(value.sender),
     mentions: (value.mentions || []).map(String)
   })
+  const mapDraft = value => ({
+    channelId: String(value.channelId),
+    user: mapUser(value.user),
+    text: value.text,
+    updatedAt: value.updatedAt
+  })
   // UC8: live messages from other people, numbered locally, for the
   // notification store's incoming(cursor) checks. Bounded; cleared on logout.
   let inbox = []
@@ -268,7 +274,9 @@ export function createApiService({
             ? mapMessage(payload)
             : kind === 'presence'
               ? { userId: String(payload.userId), status: payload.status }
-              : payload
+              : kind === 'draft'
+                ? mapDraft(payload)
+                : payload
         )
       )
     },
@@ -300,8 +308,16 @@ export function createApiService({
         cursor: inboxSeq
       }
     },
-    drafts: unavailable,
-    setDraft: unavailable,
+    // UC11: current drafts of other members in a channel (for opening it).
+    async drafts(id) {
+      const list = await realtime?.request('drafts:get', { channelId: Number(id) })
+      return (list || []).map(mapDraft)
+    },
+    // UC11: every edit of the own draft; '' = stopped typing.
+    async setDraft(id, text) {
+      realtime?.send('draft:set', { channelId: Number(id), text })
+      return null
+    },
     simulateIncoming: unavailable,
     simulateTyping: unavailable,
     simulateInactivity: unavailable

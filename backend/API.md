@@ -80,6 +80,9 @@ Connect with `io(url, { auth: { token: '<access token>' } })`. Invalid tokens ge
 | `channel:removed` | `{ channelId }` | You lost access, or the channel was deleted |
 | `members:changed` | `{ channelId }` | Membership of an open channel changed |
 | `presence` | `{ userId, status }` | Visible status of someone sharing a channel with you (UC10) |
+| `draft` | `{ channelId, user, text, updatedAt }` | Another member's draft changed; `text: ''` = stopped typing (UC11) |
+
+Client → server: `draft:set { channelId, text }` (every edit, throttled by the client) and `drafts:get { channelId }` with acknowledgement (current drafts of others). Both are ignored for channels the socket is not subscribed to. Details: `../docs/uc11.md`.
 
 Logout disconnects all sockets opened with that token.
 

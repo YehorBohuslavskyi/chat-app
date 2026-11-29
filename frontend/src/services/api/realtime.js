@@ -7,7 +7,8 @@ const forwarded = {
   'channels:changed': 'channels',
   'channel:removed': 'channel-removed',
   'members:changed': 'members',
-  presence: 'presence'
+  presence: 'presence',
+  draft: 'draft'
 }
 
 /*
@@ -46,6 +47,19 @@ export function createRealtime({ url, factory = io } = {}) {
     },
     get connected() {
       return !!socket?.connected
+    },
+    // Fire-and-forget (e.g. a draft edit). Dropped while disconnected.
+    send(event, data) {
+      if (socket?.connected) socket.emit(event, data)
+    },
+    // Request/response with a timeout (e.g. current drafts of a channel).
+    async request(event, data, ms = 3000) {
+      if (!socket?.connected) return null
+      try {
+        return await socket.timeout(ms).emitWithAck(event, data)
+      } catch {
+        return null
+      }
     },
     socket: () => socket,
     on(listener) {

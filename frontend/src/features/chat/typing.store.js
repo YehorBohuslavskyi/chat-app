@@ -46,6 +46,12 @@ export const useTypingStore = defineStore('typing', () => {
   function clearRemote() {
     drafts.value = []
   }
+  // UC11 (live): one draft changed. Empty text means the person stopped typing.
+  function applyRemote(draft) {
+    if (draft.channelId !== channelId.value) return
+    const others = drafts.value.filter(item => item.user.id !== draft.user.id)
+    drafts.value = draft.text ? [...others, draft] : others
+  }
 
   const published = new Map()
   let queued = null
@@ -89,6 +95,7 @@ export const useTypingStore = defineStore('typing', () => {
     watchChannel,
     unwatchChannel,
     clearRemote,
+    applyRemote,
     publish,
     clearOwn,
     withdrawAll,

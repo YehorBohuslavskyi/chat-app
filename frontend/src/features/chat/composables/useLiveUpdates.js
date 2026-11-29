@@ -75,6 +75,14 @@ export function useLiveUpdates() {
       case 'ready':
         // (Re)connected and subscribed: fetch anything missed while away.
         sync()
+        typing.refresh()
+        break
+      case 'disconnected':
+        // Drafts we hold may be stale; the server clears ours for others.
+        typing.clearRemote()
+        break
+      case 'draft':
+        if (auth.user.status !== 'offline') typing.applyRemote(payload)
         break
       case 'message':
         messages.receive(payload)
