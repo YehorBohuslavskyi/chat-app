@@ -18,8 +18,6 @@ export function useLiveUpdates() {
   let again = false
   let stopped = false
 
-  // Full reconciliation with the server: channel list, open channel's members,
-  // and every loaded channel's messages since the last confirmed one.
   async function sync() {
     if (!auth.user || stopped) return
     if (syncing) {
@@ -29,7 +27,6 @@ export function useLiveUpdates() {
     syncing = true
     try {
       if (!isDemo) {
-        // UC9: offline receives nothing; reconciliation waits for going online.
         if (auth.user.status === 'offline') return
         await channels.sync()
         await messages.catchUpAll()
@@ -56,7 +53,6 @@ export function useLiveUpdates() {
     }
   }
 
-  // Demo mode: the mock service only says "something changed".
   function receiveDemo(kind = 'data') {
     if (!auth.user) return
 
@@ -69,17 +65,14 @@ export function useLiveUpdates() {
     else sync()
   }
 
-  // API mode: socket events carry what changed.
   function receiveLive(kind, payload) {
     if (!auth.user) return
     switch (kind) {
       case 'ready':
-        // (Re)connected and subscribed: fetch anything missed while away.
         sync()
         typing.refresh()
         break
       case 'disconnected':
-        // Drafts we hold may be stale; the server clears ours for others.
         typing.clearRemote()
         typing.forgetPublished()
         break
@@ -92,7 +85,7 @@ export function useLiveUpdates() {
       case 'message':
         if (auth.user.status === 'offline') break
         messages.receive(payload)
-        // UC8: rules decide (visibility, DND, all/mentions); click opens the channel.
+
         notifications.check(id => channels.select(id)).catch(() => {})
         break
       case 'channels':
@@ -138,9 +131,9 @@ export function useLiveUpdates() {
       auth.syncAccount()
       stop = workspaceService.onExternalChange(receiveLive)
       notifications.start().catch(() => {})
-      // Authentication can finish connecting before this layout mounts.
+
       sync()
-      // Coming back to the tab reconciles too, in case the socket missed something.
+
       globalThis.addEventListener('focus', focus)
       document.addEventListener('visibilitychange', focus)
       return

@@ -77,13 +77,13 @@ test.group('UC11: typing and live drafts', (group) => {
     a.emit('draft:set', { channelId: channel.id, text: 'half a thought' })
     await seen
 
-    const late = await connectAs(bob) // e.g. another tab opened later
+    const late = await connectAs(bob)
     const list = await draftsOf(late, channel.id)
     assert.deepEqual(
       list.map((d) => [d.user.id, d.text]),
       [[alice.id, 'half a thought']]
     )
-    assert.deepEqual(await draftsOf(a, channel.id), []) // own draft not listed
+    assert.deepEqual(await draftsOf(a, channel.id), [])
     const o = await connectAs(outsider)
     assert.deepEqual(await draftsOf(o, channel.id), [])
     o.emit('draft:set', { channelId: channel.id, text: 'sneaky' })

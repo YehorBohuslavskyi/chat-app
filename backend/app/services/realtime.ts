@@ -9,18 +9,6 @@ import { channelEvents, type ChannelEvent } from '#services/channel_events'
 import { messageEvents, type MessageDto } from '#services/message_service'
 import { presence } from '#services/presence'
 
-/*
- * Real-time layer (Socket.IO on the same HTTP server and port as the API).
- *
- * Rooms:
- * - `user:<id>`: every socket of one user (several tabs or devices).
- * - `channel:<id>`: sockets allowed to receive that channel's live events.
- *
- * Joining a channel room requires a membership row in the database. Rooms are
- * the only thing that decides who receives a channel's events, so they are
- * kept in step with committed membership events (see onChannelEvent).
- */
-
 export interface SocketUser {
   id: number
   nickname: string
@@ -28,11 +16,10 @@ export interface SocketUser {
   lastName: string
 }
 
-// UC11: an unsent draft. Kept in memory only; never stored in the database.
 export interface DraftPayload {
   channelId: number
   user: SocketUser
-  text: string // '' = no longer typing (sent, deleted, left, went offline)
+  text: string
   updatedAt: string
 }
 
@@ -43,11 +30,10 @@ export const channelRoom = (id: number) => `channel:${id}`
 
 export class Realtime {
   io: Server | null = null
-  // Bumped on every committed membership change. Lets a connecting socket detect
-  // that its membership read may be stale and read again (see joinChannels).
+
   private epoch = 0
   private listeners: Array<() => void> = []
-  // channelId → userId → current draft
+
   private drafts = new Map<number, Map<number, DraftPayload>>()
   private draftOwners = new Map<string, string>()
   private draftTimer: ReturnType<typeof setInterval> | null = null
@@ -55,7 +41,6 @@ export class Realtime {
   attach(httpServer: HttpServer, options: { corsOrigin?: string[] } = {}) {
     if (this.io) return this.io
     const io = new Server(httpServer, {
-      // Same-origin in development (Vite proxies /socket.io). Other origins only if configured.
       cors: options.corsOrigin?.length ? { origin: options.corsOrigin } : undefined,
     })
     this.io = io
@@ -92,7 +77,6 @@ export class Realtime {
     if (io) await new Promise<void>((resolve) => io.close(() => resolve()))
   }
 
-  // Same token as the REST API (Authorization: Bearer), sent in the handshake.
   private async authenticate(socket: Socket) {
     const raw = socket.handshake.auth?.token
     if (typeof raw !== 'string' || !raw) throw new Error('missing token')
@@ -115,9 +99,9 @@ export class Realtime {
     const first = presence.connect(user.id)
     socket.on('disconnect', () => {
       this.clearSocketDrafts(socket.id)
-      // UC10: the last closed connection makes the user appear offline.
+
       if (presence.disconnect(user.id)) {
-        this.clearUserDrafts(user.id) // UC11: nobody types without a connection
+        this.clearUserDrafts(user.id)
         this.publishPresence(user.id).catch(() => {})
       }
     })
@@ -127,8 +111,7 @@ export class Realtime {
     })
     try {
       await this.joinChannels(socket, user.id)
-      // Tells the client its rooms are in place: it now reconciles over HTTP,
-      // and anything committed after this point arrives live.
+
       await this.publishAccount(user.id, socket)
       socket.emit('ready')
       if (first) await this.publishPresence(user.id)
@@ -138,7 +121,6 @@ export class Realtime {
     }
   }
 
-  // UC10: tell everyone who shares a channel with the user what others see now.
   async publishPresence(userId: number) {
     const io = this.io
     if (!io) return
@@ -156,9 +138,6 @@ export class Realtime {
     io.to([...rooms, userRoom(userId)]).emit('presence', payload)
   }
 
-  // Joins the rooms of the user's current memberships, unless the user is
-  // offline (UC9: offline receives nothing live). If a membership or status
-  // change commits while the read is running, the read may be stale: read again.
   async joinChannels(socket: Socket, userId: number) {
     let ids: number[]
     let seen: number
@@ -182,7 +161,6 @@ export class Realtime {
     for (const room of [...socket.rooms]) if (room.startsWith('channel:')) socket.leave(room)
   }
 
-  // UC9: called after the new status is saved.
   async statusChanged(userId: number, previous: UserStatus, status: UserStatus) {
     this.epoch++
     const io = this.io
@@ -190,8 +168,7 @@ export class Realtime {
     const sockets = [...io.sockets.sockets.values()].filter((socket) =>
       socket.rooms.has(userRoom(userId))
     )
-    // Read committed state instead of trusting a possibly stale HTTP request's
-    // previous status. Repeated/concurrent status requests must reconcile too.
+
     for (const socket of sockets) await this.joinChannels(socket, userId)
     if (sockets.some((socket) => !socket.data.receiving)) this.clearUserDrafts(userId)
     await this.publishAccount(userId)
@@ -212,8 +189,6 @@ export class Realtime {
         .first()
     } while (seen !== this.epoch)
     if (user)
-      // A connection snapshot belongs only to the connecting tab. Broadcasting
-      // it can overwrite a concurrent settings change in an existing tab.
       (connectingSocket ?? this.io?.to(userRoom(userId)))?.emit('account:changed', {
         status: user.status,
         notificationMode: user.notification_mode,
@@ -221,8 +196,6 @@ export class Realtime {
   }
 
   private joinReceivingUser(userId: number, room: string) {
-    // Membership changes are synchronous with room updates. Do not re-subscribe
-    // an offline account when it creates, joins, or is invited to a channel.
     for (const socket of this.io?.sockets.sockets.values() ?? []) {
       if (socket.rooms.has(userRoom(userId)) && socket.data.receiving) socket.join(room)
     }
@@ -244,7 +217,6 @@ export class Realtime {
         io.to(room).emit('members:changed', { channelId: event.channelId })
         break
       case 'member.removed':
-        // Leave first, so the removed user gets nothing more from this channel.
         io.in(userRoom(event.userId)).socketsLeave(room)
         this.clearDraft(event.channelId, event.userId)
         io.to(userRoom(event.userId)).emit('channel:removed', { channelId: event.channelId })
@@ -262,16 +234,10 @@ export class Realtime {
 
   publishMessage(message: MessageDto) {
     this.io?.to(channelRoom(message.channelId)).emit('message', message)
-    // UC11: the draft became a message.
+
     this.clearDraft(message.channelId, message.senderId)
   }
 
-  /*
-   * UC11: typing and live drafts.
-   * Authorization is room membership: a socket is in `channel:<id>` only if the
-   * user is a current member and not offline. Drafts go to the room, except to
-   * the author's own sockets.
-   */
   private setDraft(socket: Socket, input: unknown) {
     const { channelId, text } = (input ?? {}) as { channelId?: unknown; text?: unknown }
     if (!Number.isSafeInteger(channelId) || typeof text !== 'string') return
@@ -294,7 +260,6 @@ export class Realtime {
     this.io?.to(channelRoom(id)).except(userRoom(user.id)).emit('draft', draft)
   }
 
-  // Current drafts of a channel for a socket that just opened it.
   private listDrafts(socket: Socket, input: unknown): DraftPayload[] {
     this.expireDrafts()
     const channelId = (input as { channelId?: unknown } | undefined)?.channelId
@@ -340,7 +305,6 @@ export class Realtime {
     }
   }
 
-  // Logout revokes the token; sockets opened with it must not outlive it.
   async disconnectToken(tokenId: string) {
     const io = this.io
     if (!io) return

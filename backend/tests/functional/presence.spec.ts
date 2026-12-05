@@ -39,7 +39,7 @@ test.group('UC10: presence in member lists', (group) => {
     const url = `/api/v1/channels/${channel.id}/members`
 
     let members = await membersOf(client, url, alice)
-    assert.equal(statusOf(members, bob.id), 'offline') // no socket open
+    assert.equal(statusOf(members, bob.id), 'offline')
 
     const b = await connectAs(bob)
     members = await membersOf(client, url, alice)

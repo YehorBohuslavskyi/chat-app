@@ -3,7 +3,6 @@ import { BaseSchema } from '@adonisjs/lucid/schema'
 export default class extends BaseSchema {
   async up() {
     this.schema.createTable('messages', (table) => {
-      // Increasing id doubles as the history cursor (see data_model/logical_model.md).
       table.increments('id')
       table
         .integer('channel_id')
@@ -21,7 +20,7 @@ export default class extends BaseSchema {
         .onDelete('CASCADE')
       table.text('body').notNullable()
       table.timestamp('created_at', { useTz: true }).notNullable()
-      // History: newest messages of one channel, paged by id.
+
       table.index(['channel_id', 'id'])
     })
     this.schema.createTable('message_mentions', (table) => {
@@ -44,10 +43,14 @@ export default class extends BaseSchema {
     })
 
     if (this.db.dialect.name === 'postgres') {
-      // Same protection as 1794000000002: block Supabase's public API roles.
+      const { rows: roles } = await this.db.rawQuery(
+        "SELECT rolname FROM pg_roles WHERE rolname IN ('anon', 'authenticated')"
+      )
       for (const table of ['messages', 'message_mentions']) {
         this.schema.raw(`ALTER TABLE ${table} ENABLE ROW LEVEL SECURITY`)
-        this.schema.raw(`REVOKE ALL ON TABLE ${table} FROM anon, authenticated`)
+        for (const { rolname } of roles) {
+          this.schema.raw(`REVOKE ALL ON TABLE ${table} FROM ${rolname}`)
+        }
       }
     }
   }

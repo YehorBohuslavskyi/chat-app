@@ -1,6 +1,5 @@
 import { defineConfig } from '#q-app'
 
-// Permit only the configured API/socket origins in the browser's CSP.
 // https://quasar.dev/quasar-cli-vite/quasar-config-file/#htmlvariables
 const connectSources = [
   ...new Set(
@@ -33,6 +32,7 @@ export default defineConfig(() => ({
   },
   devServer: {
     open: false,
+    port: 9000,
     proxy: {
       '/api': { target: 'http://localhost:3333', changeOrigin: true },
       '/socket.io': {
@@ -45,26 +45,5 @@ export default defineConfig(() => ({
   framework: {
     plugins: ['AppVisibility']
   },
-  animations: [],
-  ssr: {
-    prodPort: 3000,
-    middlewares: ['render']
-  },
-  pwa: {
-    workboxMode: 'GenerateSW'
-  },
-  capacitor: {
-    hideSplashscreen: true
-  },
-  electron: {
-    preloadScripts: ['electron-preload'],
-    inspectPort: 5858,
-    bundler: 'packager',
-    builder: {
-      appId: 'frontend'
-    }
-  },
-  bex: {
-    extraScripts: []
-  }
+  animations: []
 }))

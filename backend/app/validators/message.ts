@@ -1,6 +1,5 @@
 import vine from '@vinejs/vine'
 
-// logical_model.md rule 8: 1–4000 characters after trimming.
 export const sendMessageValidator = vine.create({
   body: vine.string().trim().minLength(1).maxLength(4000),
 })

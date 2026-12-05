@@ -22,7 +22,7 @@ export default class AccessTokensController {
     if (user.currentAccessToken) {
       const tokenId = user.currentAccessToken.identifier
       await User.accessTokens.delete(user, tokenId)
-      // Live connections opened with this token must close with it.
+
       await realtime.disconnectToken(String(tokenId))
     }
 

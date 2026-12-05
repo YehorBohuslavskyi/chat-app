@@ -58,7 +58,7 @@ test.group('Messages: sending', (group) => {
       `hello @${member.nickname.toUpperCase()}, @${outsider.nickname} and @${admin.nickname}`
     )
     assert.equal(message.sender.nickname, admin.nickname)
-    // Only the other channel member counts: outsiders and the sender are not mentions.
+
     assert.deepEqual(message.mentions, [member.id])
 
     const stored = await db.from('messages').where('id', message.id).first()
@@ -153,7 +153,6 @@ test.group('Messages: sending', (group) => {
     await service.join(member.id, channel.name)
     const first = await messageService.send(channel.id, admin.id, 'before')
 
-    // Concurrent senders: each send takes the channel lock, so ids commit in order.
     const sent = await Promise.all(
       Array.from({ length: 8 }, (_, index) =>
         messageService.send(channel.id, index % 2 ? admin.id : member.id, `burst ${index}`)
@@ -168,7 +167,6 @@ test.group('Messages: sending', (group) => {
     )
     assert.isFalse(page.hasMore)
 
-    // Paging catch-up in small steps also loses nothing.
     const collected: number[] = []
     let cursor = first.id
     let more = true

@@ -49,7 +49,7 @@ export const useTypingStore = defineStore('typing', () => {
     revision++
     drafts.value = []
   }
-  // UC11 (live): one draft changed. Empty text means the person stopped typing.
+
   function applyRemote(draft) {
     if (draft.channelId !== channelId.value) return
     revision++

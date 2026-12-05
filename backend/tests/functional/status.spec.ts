@@ -45,12 +45,12 @@ test.group('UC9: status and preferences', (group) => {
     const bad = await client
       .patch('/api/v1/account/status')
       .loginAs(user)
-      .json({ status: 'away' } as never) // deliberately invalid
+      .json({ status: 'away' } as never)
     bad.assertStatus(422)
     const badMode = await client
       .patch('/api/v1/account/notifications')
       .loginAs(user)
-      .json({ mode: 'never' } as never) // deliberately invalid
+      .json({ mode: 'never' } as never)
     badMode.assertStatus(422)
     const anonymous = await client.patch('/api/v1/account/status').json({ status: 'dnd' })
     anonymous.assertStatus(401)
@@ -74,7 +74,7 @@ test.group('UC9: status and preferences', (group) => {
 
     const ready = next(b, 'ready')
     await client.patch('/api/v1/account/status').loginAs(bob).json({ status: 'online' })
-    await ready // server re-subscribed bob; client now catches up
+    await ready
 
     const catchUp = await client
       .get(`/api/v1/channels/${channel.id}/messages?after=${last.id}`)

@@ -20,6 +20,5 @@ export default await Env.create(new URL('../', import.meta.url), {
   DB_PASSWORD: Env.schema.string.optional(),
   DB_DATABASE: Env.schema.string(),
 
-  // Comma-separated extra origins allowed to open the WebSocket (production).
   CORS_ORIGIN: Env.schema.string.optional(),
 })

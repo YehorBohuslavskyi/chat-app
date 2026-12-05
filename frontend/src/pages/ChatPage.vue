@@ -183,6 +183,12 @@ const canInvite = computed(
         class="q-ml-sm"
         @click="emit('open-channel-dialog', 'create')"
     /></EmptyState>
+    <template v-if="!channels.active && !channels.loading">
+      <div v-if="feedback" class="command-feedback" role="status">{{
+        feedback
+      }}</div>
+      <MessageComposer :members="[]" :busy="busy" @submit="submit" />
+    </template>
     <ConfirmDialog
       v-model="confirmOpen"
       :title="

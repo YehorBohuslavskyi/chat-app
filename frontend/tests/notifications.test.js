@@ -55,7 +55,7 @@ test('"mentions only" uses the server mention list', () => {
     shouldNotify({ message: from({ mentions: ['1'] }), user, visible: false }),
     true
   )
-  // Text alone does not count when the server says it was not a real mention.
+
   assert.equal(
     shouldNotify({
       message: from({ body: '@ada hi', mentions: [] }),
@@ -103,7 +103,7 @@ test('incoming() returns live messages from others after the cursor', async () =
     mentions: []
   })
   sockets[0].fire('message', wire(10, 3))
-  sockets[0].fire('message', wire(11, 1)) // own message: never notified
+  sockets[0].fire('message', wire(11, 1))
   const first = await service.incoming(start.cursor)
   assert.deepEqual(
     first.items.map(item => item.id),

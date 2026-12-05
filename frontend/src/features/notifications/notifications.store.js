@@ -12,8 +12,6 @@ const isVisible = () =>
     ? !globalThis.document.hidden
     : AppVisibility.appVisible
 
-const burstLimit = 3
-
 export const useNotificationsStore = defineStore('notifications', () => {
   const permission = ref(supported() ? Notification.permission : 'unsupported')
   const deliveryError = ref('')
@@ -71,7 +69,6 @@ export const useNotificationsStore = defineStore('notifications', () => {
     deliveryStatus.value =
       'Notification requested; waiting for the browser to confirm display.'
     try {
-      // Mobile browsers require persistent service-worker notifications.
       // https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerRegistration/showNotification
       const registration =
         await globalThis.navigator?.serviceWorker?.getRegistration()
@@ -168,15 +165,6 @@ export const useNotificationsStore = defineStore('notifications', () => {
       const due = result.items.filter(message =>
         shouldNotify({ message, user, visible: isVisible() })
       )
-      if (due.length > burstLimit) {
-        await show(
-          due.length + ' new messages',
-          'Open Sideby to catch up.',
-          () => open(due.at(-1).channelId),
-          due.at(-1).channelId
-        )
-        return
-      }
       for (const message of due) {
         if (!current()) return
         const { title, body } = notificationText(message)

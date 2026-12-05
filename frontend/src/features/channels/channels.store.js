@@ -133,22 +133,20 @@ export const useChannelsStore = defineStore('channels', () => {
       notice.value = 'This channel is no longer available to you.'
     }
   }
-  // UC10: a member's visible status changed; no request needed.
+
   function applyPresence(userId, status) {
     members.value = members.value.map(member =>
       member.id === userId ? { ...member, status } : member
     )
   }
-  // Live member change: update the open channel's list in place.
+
   async function refreshMembers(id) {
     if (!id || id !== activeId.value) return
     const ticket = selection
     try {
       const result = await workspaceService.members(id)
       if (ticket === selection && activeId.value === id) members.value = result
-    } catch {
-      /* A removal event follows if access was lost. */
-    }
+    } catch {}
   }
   function reset() {
     selection++

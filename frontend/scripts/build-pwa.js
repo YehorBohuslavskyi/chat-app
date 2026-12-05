@@ -4,8 +4,7 @@ import { resolve, relative, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 // Native service worker APIs: https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API
-// Only the built, public application shell is cached. API responses and tokens
-// never enter Cache Storage. No additional build-time dependency is needed.
+
 export async function buildPwa(directory) {
   const files = []
   async function visit(folder) {

@@ -32,7 +32,6 @@ export async function tokenFor(user: User) {
 
 const open: Socket[] = []
 
-// Connects with a real access token and waits until the server has joined its rooms.
 export async function connectAs(user: User, token?: string) {
   const socket = connect(url(), {
     auth: { token: token ?? (await tokenFor(user)) },
@@ -49,7 +48,6 @@ export function closeAll() {
   for (const socket of open.splice(0)) socket.disconnect()
 }
 
-// Resolves with the next payload of `event`, or rejects after `ms`.
 export function next<T = any>(socket: Socket, event: string, ms = 2000): Promise<T> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -64,7 +62,6 @@ export function next<T = any>(socket: Socket, event: string, ms = 2000): Promise
   })
 }
 
-// Resolves true if `event` does NOT arrive within `ms`.
 export function silent(socket: Socket, event: string, ms = 300): Promise<boolean> {
   return new Promise((resolve) => {
     const handler = () => {

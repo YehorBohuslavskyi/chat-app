@@ -8,9 +8,6 @@ export default class ProfileController {
     return serialize(UserTransformer.transform(auth.getUserOrFail()))
   }
 
-  // UC9. Offline pauses live delivery; leaving offline resumes it. The response
-  // is sent only after the sockets' rooms are updated, so the client's catch-up
-  // that follows cannot miss a message committed in between.
   async updateStatus({ auth, request, serialize }: HttpContext) {
     const { status } = await request.validateUsing(statusValidator)
     const user = auth.getUserOrFail()
@@ -21,7 +18,6 @@ export default class ProfileController {
     return serialize(UserTransformer.transform(user))
   }
 
-  // UC8: notify for every message, or only when mentioned.
   async updateNotifications({ auth, request, serialize }: HttpContext) {
     const { mode } = await request.validateUsing(notificationModeValidator)
     const user = auth.getUserOrFail()

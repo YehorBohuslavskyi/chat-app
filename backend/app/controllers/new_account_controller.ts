@@ -15,7 +15,7 @@ export default class NewAccountController {
       email,
       password,
     })
-    // The token provider uses its own connection, so create it after the user commits.
+
     const token = await User.accessTokens.create(user)
 
     return serialize({

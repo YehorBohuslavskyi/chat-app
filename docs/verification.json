@@ -1,0 +1,167 @@
+{
+  "date": "2026-12-05",
+  "runtime": "Node.js 24.13.1; Chromium 158; SQLite",
+  "browser": [
+    {
+      "name": "Registration in the browser",
+      "result": "passed",
+      "detail": "All six account fields; server-backed session created"
+    },
+    {
+      "name": "Fixed command line in an empty workspace",
+      "result": "passed"
+    },
+    {
+      "name": "Create channel with /join",
+      "result": "passed",
+      "detail": "Creator becomes administrator"
+    },
+    {
+      "name": "Login and join an existing public channel",
+      "result": "passed"
+    },
+    {
+      "name": "Live message delivery between browser sessions",
+      "result": "passed"
+    },
+    {
+      "name": "Recipient mention highlighting",
+      "result": "passed"
+    },
+    {
+      "name": "Channel member panel",
+      "result": "passed",
+      "detail": "Both connected accounts are visible"
+    },
+    {
+      "name": "Typing indicator and live draft preview",
+      "result": "passed",
+      "detail": "Two consecutive draft edits visible before sending"
+    },
+    {
+      "name": "Clearing a draft removes the typing indicator",
+      "result": "passed"
+    },
+    {
+      "name": "Create a private channel through the UI",
+      "result": "passed"
+    },
+    {
+      "name": "Administrator deletes a channel with /quit and confirmation",
+      "result": "passed"
+    },
+    {
+      "name": "Notification preference persists through the API",
+      "result": "passed"
+    },
+    {
+      "name": "Background mention requests a native notification with sender and message preview",
+      "result": "passed",
+      "detail": "Native API invoked; OS banner rendering is outside headless browser verification"
+    },
+    {
+      "name": "Mentions-only preference suppresses unaddressed messages",
+      "result": "passed"
+    },
+    {
+      "name": "Do not disturb suppresses browser notifications",
+      "result": "passed"
+    },
+    {
+      "name": "Visible application suppresses browser notifications",
+      "result": "passed"
+    },
+    {
+      "name": "Offline mode pauses incoming browser messages",
+      "result": "passed"
+    },
+    {
+      "name": "Going online catches up automatically",
+      "result": "passed"
+    },
+    {
+      "name": "Mobile viewport",
+      "result": "passed",
+      "detail": "390 x 844; composer visible and no horizontal page overflow"
+    },
+    {
+      "name": "Administrator kick removes channel live",
+      "result": "passed"
+    },
+    {
+      "name": "Administrator invitation restores banned access",
+      "result": "passed"
+    },
+    {
+      "name": "Reload restores the authenticated session and history",
+      "result": "passed"
+    },
+    {
+      "name": "Production service worker controls the app",
+      "result": "passed",
+      "detail": "Public shell cached; no API or socket requests cached"
+    },
+    {
+      "name": "PWA shell loads without a network connection",
+      "result": "passed"
+    },
+    {
+      "name": "Logout revokes the access token",
+      "result": "passed"
+    },
+    {
+      "name": "No uncaught browser runtime exceptions",
+      "result": "passed"
+    },
+    {
+      "name": "Infinite scroll loads older history in order without duplicates",
+      "result": "passed",
+      "detail": "A real channel with 75 messages: 40 initially rendered, scrolling to top loads all 75 in exact order"
+    }
+  ],
+  "limitations": [
+    "PostgreSQL runtime concurrency was not verified: the local database process was denied a TCP listening socket by this environment.",
+    "Native OS notification banners and installation prompts require a visible browser and manual verification.",
+    "Public GitHub visibility and prior AIS submissions require confirmation by the authors."
+  ],
+  "automated": [
+    {
+      "command": "npm test --prefix backend",
+      "result": "passed",
+      "tests": 38
+    },
+    {
+      "command": "npm test --prefix frontend",
+      "result": "passed",
+      "tests": 29
+    },
+    {
+      "command": "npm run check",
+      "result": "passed",
+      "scope": "Backend ESLint and TypeScript; frontend Oxfmt and Oxlint"
+    },
+    {
+      "command": "npm run build",
+      "result": "passed",
+      "scope": "Backend TypeScript build and frontend production SPA/PWA; 49 public shell assets"
+    }
+  ],
+  "freshSetup": {
+    "result": "passed",
+    "environment": "Copied example .env with a newly generated APP_KEY; fresh SQLite file; no hosted credentials",
+    "migrations": 7,
+    "applicationTables": 8,
+    "dependencyInstallation": "Existing dependencies linked for this smoke check; npm downloads were not repeated"
+  },
+  "documentation": {
+    "language": "English",
+    "pages": 16,
+    "screenshots": 7,
+    "diagrams": [
+      "Physical data model",
+      "Application architecture",
+      "Message delivery sequence"
+    ],
+    "rendering": "Chromium print to PDF; all PDF pages rendered with Windows.Data.Pdf and visually reviewed"
+  }
+}

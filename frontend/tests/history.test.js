@@ -15,11 +15,11 @@ test('live messages are shown but do not move the confirmed cursor', () => {
   const state = emptyHistory()
   applyNewest(state, { items: [m(1), m(2)], hasMore: false })
   assert.equal(state.cursor, 2)
-  // 4 arrives live; 3 was lost while the socket was reconnecting.
+
   applyLive(state, m(4))
   assert.deepEqual(ids(state), [1, 2, 4])
   assert.equal(state.cursor, 2)
-  // Catch-up asks after the cursor (2), so 3 is recovered; 4 is not duplicated.
+
   applyCatchUp(state, { items: [m(3), m(4)], hasMore: false })
   assert.deepEqual(ids(state), [1, 2, 3, 4])
   assert.equal(state.cursor, 4)

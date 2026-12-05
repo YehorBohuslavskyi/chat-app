@@ -8,7 +8,5 @@ build/
 tmp/
 .idea/
 .vscode/
-/PROJECT_PLAN.local.md
-/FRONTEND_STRUCTURE.local.md
-/README.temporary.md
-/commit-history.local.ps1
+submission/
+*.tsbuildinfo

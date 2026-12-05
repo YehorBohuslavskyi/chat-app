@@ -7,8 +7,6 @@ export type ChannelEvent =
   | { type: 'member.added'; channelId: number; userId: number }
   | { type: 'member.removed'; channelId: number; userId: number }
 
-// Teammate integration: subscribe to 'change' and publish to authorized clients.
-// These notifications run only after commit; reconnect must reconcile DB state.
 export const channelEvents = new EventEmitter({ captureRejections: true })
 channelEvents.on('error', (error) => logger.error({ err: error }, 'Channel event listener failed'))
 

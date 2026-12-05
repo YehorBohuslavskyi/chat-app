@@ -5,7 +5,7 @@ const ChannelsController = () => import('#controllers/channels_controller')
 const MessagesController = () => import('#controllers/messages_controller')
 
 router.get('/', () => {
-  return { hello: 'world' }
+  return { name: 'Sideby API', status: 'ok' }
 })
 
 router

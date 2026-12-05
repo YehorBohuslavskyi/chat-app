@@ -1,5 +1,5 @@
 /* global self, caches */
-// Caching and notification APIs:
+
 // https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Caching
 // https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerGlobalScope/notificationclick_event
 const cacheName = 'sideby-shell-__VERSION__'
@@ -29,7 +29,7 @@ self.addEventListener('fetch', event => {
   const url = new URL(event.request.url)
   const scope = new URL(self.registration.scope)
   if (url.origin !== scope.origin) return
-  // Explicitly exclude private endpoints, even for navigation requests.
+
   if (/\/(?:api|socket\.io)(?:\/|$)/.test(url.pathname)) return
   if (event.request.mode === 'navigate' && url.pathname === scope.pathname) {
     event.respondWith(

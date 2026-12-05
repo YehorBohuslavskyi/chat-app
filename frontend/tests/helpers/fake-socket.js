@@ -1,4 +1,3 @@
-﻿// Minimal stand-in for a socket.io-client socket.
 export function fakeSocketFactory() {
   const sockets = []
   const factory = (url, options) => {
@@ -8,7 +7,7 @@ export function fakeSocketFactory() {
       options,
       connected: true,
       emitted: [],
-      // Test-provided responses for emitWithAck: { eventName: data => reply }
+
       acks: {},
       timeout() {
         return {

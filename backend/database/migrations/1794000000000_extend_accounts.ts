@@ -8,7 +8,6 @@ export default class extends BaseSchema {
       table.string('nickname', 32).nullable().unique()
     })
     this.defer(async (db) => {
-      // Preserve existing starter accounts; they have no structured names yet.
       const users = await db.from('users').select('id', 'full_name')
       for (const user of users) {
         await db

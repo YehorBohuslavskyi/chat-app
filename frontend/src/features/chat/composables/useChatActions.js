@@ -53,6 +53,14 @@ export function useChatActions({ onMembers, onHelp }) {
     feedback.value = ''
     try {
       const parsed = parseCommand(body)
+      if (!channelId && parsed.type === 'message')
+        throw new Error('Join or create a channel before sending a message.')
+      if (
+        !channelId &&
+        parsed.type === 'command' &&
+        !['join', 'help'].includes(parsed.name)
+      )
+        throw new Error('Open a channel before using this command.')
       if (parsed.type === 'message' && !capabilities.messages)
         throw new Error(
           'Messaging is not available yet. You can use channel commands here.'

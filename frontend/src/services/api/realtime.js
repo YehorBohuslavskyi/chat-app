@@ -1,6 +1,5 @@
 import { io } from 'socket.io-client'
 
-// Server → client events and the kind passed to onExternalChange listeners.
 const forwarded = {
   ready: 'ready',
   message: 'message',
@@ -12,11 +11,6 @@ const forwarded = {
   draft: 'draft'
 }
 
-/*
- * One authenticated Socket.IO connection per signed-in session.
- * Socket.IO reconnects by itself; every (re)connection ends with the server's
- * `ready` event, after which the client reconciles state over HTTP.
- */
 export function createRealtime({ url, factory = io } = {}) {
   let socket = null
   const listeners = new Set()
@@ -24,9 +18,7 @@ export function createRealtime({ url, factory = io } = {}) {
     listeners.forEach(listener => {
       try {
         listener(kind, payload)
-      } catch {
-        /* One failing listener must not stop the others. */
-      }
+      } catch {}
     })
 
   return {
@@ -49,11 +41,11 @@ export function createRealtime({ url, factory = io } = {}) {
     get connected() {
       return !!socket?.connected
     },
-    // Fire-and-forget (e.g. a draft edit). Dropped while disconnected.
+
     send(event, data) {
       if (socket?.connected) socket.emit(event, data)
     },
-    // Request/response with a timeout (e.g. current drafts of a channel).
+
     async request(event, data, ms = 3000) {
       if (!socket?.connected) return null
       try {

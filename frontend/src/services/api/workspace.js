@@ -14,9 +14,7 @@ export function createApiService({
   let token = null
   try {
     token = session?.getItem(sessionKey) || null
-  } catch {
-    /* Storage may be blocked. */
-  }
+  } catch {}
   let user = null
   let generation = 0
   let accountRevision = 0
@@ -28,9 +26,7 @@ export function createApiService({
     try {
       if (value) session?.setItem(sessionKey, value)
       else session?.removeItem(sessionKey)
-    } catch {
-      /* The current tab can still use its in-memory session. */
-    }
+    } catch {}
   }
   function clearSession() {
     generation++
@@ -133,8 +129,7 @@ export function createApiService({
     text: value.text,
     updatedAt: value.updatedAt
   })
-  // UC8: live messages from other people, numbered locally, for the
-  // notification store's incoming(cursor) checks. Bounded; cleared on logout.
+
   let inbox = []
   let inboxSeq = 0
   realtime?.on((kind, payload) => {
@@ -180,8 +175,7 @@ export function createApiService({
   async function updateAccount(path, body) {
     const revision = accountRevision
     const result = mapUser(await patch(path, body))
-    // A socket update can arrive before an older HTTP response. Preserve the
-    // newer persisted settings instead of reverting another tab's choice.
+
     user =
       user && revision !== accountRevision
         ? {
@@ -297,7 +291,7 @@ export function createApiService({
       await post(`/channels/${id}/revoke`, { nickname: normalize(nickname) })
       return { nickName: normalize(nickname) }
     },
-    // Live events from the socket: (kind, payload). Messages are mapped like history items.
+
     onExternalChange(listener) {
       if (!realtime) return () => {}
       return realtime.on((kind, payload) =>
@@ -323,12 +317,12 @@ export function createApiService({
     async sendMessage(id, body) {
       return mapMessage(await post(`/channels/${id}/messages`, { body }))
     },
-    // UC9. Resolves after the server has paused or resumed live delivery.
+
     setStatus: status => updateAccount('/account/status', { status }),
-    // UC8.
+
     setNotificationMode: mode =>
       updateAccount('/account/notifications', { mode }),
-    // UC8: messages from others since `cursor`. null = "start now" baseline.
+
     async incoming(cursor = null) {
       if (cursor === null) return { items: [], cursor: inboxSeq }
       return {
@@ -338,14 +332,14 @@ export function createApiService({
         cursor: inboxSeq
       }
     },
-    // UC11: current drafts of other members in a channel (for opening it).
+
     async drafts(id) {
       const list = await realtime?.request('drafts:get', {
         channelId: Number(id)
       })
       return (list || []).map(mapDraft)
     },
-    // UC11: every edit of the own draft; '' = stopped typing.
+
     async setDraft(id, text) {
       realtime?.send('draft:set', { channelId: Number(id), text })
       return null

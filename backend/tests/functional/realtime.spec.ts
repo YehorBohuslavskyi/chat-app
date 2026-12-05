@@ -58,7 +58,7 @@ test.group('Realtime: transport and delivery', (group) => {
     const aliceGot = await toAlice
     assert.equal(bobGot.id, sent.id)
     assert.deepEqual(bobGot.mentions, [bob.id])
-    assert.equal(aliceGot.id, sent.id) // sender's other tabs stay in sync
+    assert.equal(aliceGot.id, sent.id)
     assert.isTrue(await toOutsider)
   })
 

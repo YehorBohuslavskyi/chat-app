@@ -1,11 +1,13 @@
 import app from '@adonisjs/core/services/app'
 import { defineConfig } from '@adonisjs/lucid'
 import env from '#start/env'
-import { readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
+
+const connection = app.inTest ? 'sqlite' : env.get('DB_CONNECTION', 'sqlite')
+if (connection === 'sqlite') mkdirSync(app.tmpPath(), { recursive: true })
 
 const dbConfig = defineConfig({
-  // Automated tests always use a separate local database, never the hosted project.
-  connection: app.inTest ? 'sqlite' : env.get('DB_CONNECTION', 'sqlite'),
+  connection,
 
   connections: {
     postgres: {
@@ -17,7 +19,7 @@ const dbConfig = defineConfig({
         password: env.get('DB_PASSWORD'),
         database: env.get('DB_DATABASE'),
         // https://supabase.com/docs/guides/database/connecting-to-postgres
-        ssl: env.get('DB_SSL', true)
+        ssl: env.get('DB_SSL', false)
           ? {
               rejectUnauthorized: true,
               ...(env.get('DB_SSL_CA_PATH')

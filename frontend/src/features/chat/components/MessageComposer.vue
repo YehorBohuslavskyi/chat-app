@@ -12,13 +12,14 @@ const typing = useTypingStore()
 watch(
   body,
   text => {
-    if (capabilities.drafts) typing.publish(props.channel.id, text)
+    if (capabilities.drafts && props.channel)
+      typing.publish(props.channel.id, text)
   },
   { flush: 'sync' }
 )
 
 onUnmounted(() => {
-  if (capabilities.drafts) typing.clearOwn(props.channel.id)
+  if (capabilities.drafts && props.channel) typing.clearOwn(props.channel.id)
 })
 const mentionQuery = computed(
   () => body.value.match(/(?:^|\s)@([a-zA-Z0-9_-]*)$/)?.[1]
@@ -68,16 +69,19 @@ function insert(value) {
           ><strong>@{{ member.nickName }}</strong
           ><span>{{ member.firstName }} {{ member.lastName }}</span></button
         ></div
-      ><label class="sr-only" :for="`compose-${channel.id}`"
-        >Message {{ channel.name }}</label
+      ><label class="sr-only" :for="`compose-${channel?.id || 'new'}`">{{
+        channel ? `Message ${channel.name}` : 'Channel command'
+      }}</label
       ><textarea
-        :id="`compose-${channel.id}`"
+        :id="`compose-${channel?.id || 'new'}`"
         ref="input"
         v-model="body"
         :placeholder="
-          capabilities.messages
-            ? `Write to #${channel.name}`
-            : 'Type a channel command, such as /invite nickname'
+          !channel
+            ? 'Type /join channel-name to start a conversation'
+            : capabilities.messages
+              ? `Write to #${channel.name}`
+              : 'Type a channel command, such as /invite nickname'
         "
         rows="2"
         maxlength="4000"

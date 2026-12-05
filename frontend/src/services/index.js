@@ -28,6 +28,6 @@ export const workspaceService = isDemo
   : createApiService({
       baseUrl: env.API_BASE_URL,
       session,
-      // Empty URL = same origin; the dev server proxies /socket.io to the backend.
+
       realtime: createRealtime({ url: env.SOCKET_URL || undefined })
     })

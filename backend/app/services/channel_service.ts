@@ -64,7 +64,7 @@ export default class ChannelService {
       return { missing: false as const, value: await action(trx, channel, events) }
     })
     publishChannelEvents(events)
-    // Throw after commit so expiry deletion is not rolled back.
+
     if (result.missing) domainError('Channel not found or expired', 404, 'E_CHANNEL_NOT_FOUND')
     return result.value
   }
@@ -83,8 +83,6 @@ export default class ChannelService {
       domainError('Channel administrator required', 403, 'E_NOT_ADMIN')
   }
 
-  // Message writes must use this transaction and update last_message_at within it.
-  // Always acquire the channel lock first, before any membership/message locks.
   async withMember<T>(
     channelId: number,
     userId: number,
@@ -100,7 +98,6 @@ export default class ChannelService {
     userId: number,
     input: { name: string; type: 'public' | 'private'; description?: string }
   ) {
-    // Release an expired name before attempting unique creation.
     const existing = await db.from('channels').where('name', input.name).first()
     if (existing) await this.expireOne(existing.id)
     const events: ChannelEvent[] = []
@@ -136,7 +133,7 @@ export default class ChannelService {
         return await this.create(userId, { name, type })
       } catch (error) {
         if (!isUniqueViolation(error)) throw error
-        // A concurrent creator won the unique name; reapply access rules.
+
         existing = await db.from('channels').where('name', name).first()
         if (!existing) throw error
       }
@@ -222,7 +219,7 @@ export default class ChannelService {
         firstName: user.first_name,
         lastName: user.last_name,
         isAdmin: user.id === channel.admin_id,
-        // UC10: chosen status while connected, otherwise offline.
+
         status: presence.effective(user.id, user.status),
       }))
     })
@@ -284,7 +281,7 @@ export default class ChannelService {
     events: ChannelEvent[]
   ) {
     await trx.from('channel_members').where({ channel_id: channelId, user_id: userId }).delete()
-    // Votes count current members and reset when a target leaves or is removed.
+
     await trx
       .from('kick_votes')
       .where('channel_id', channelId)

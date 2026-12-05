@@ -13,12 +13,9 @@ export interface MessageDto {
   mentions: number[]
 }
 
-// Emitted only after the message transaction has committed (see send()).
-// The real-time layer (#services/realtime) subscribes to 'created'.
 export const messageEvents = new EventEmitter()
 messageEvents.on('error', (error) => logger.error({ err: error }, 'Message event listener failed'))
 
-// Same rule as frontend/src/features/chat/utils/mentions.js, so both sides agree on mentions.
 const MENTION = /(?<![\w@])@([a-zA-Z0-9_-]+)/g
 
 export function mentionedNicknames(body: string) {
@@ -48,8 +45,6 @@ export default class MessageService {
     private now: () => DateTime = () => DateTime.utc()
   ) {}
 
-  // Without a cursor: the newest `limit` messages. `before`: older page. `after`: catch-up.
-  // Items are always returned oldest first.
   async history(
     channelId: number,
     userId: number,
@@ -108,7 +103,7 @@ export default class MessageService {
 
   async send(channelId: number, senderId: number, body: string): Promise<MessageDto> {
     const message = await this.insert(channelId, senderId, body)
-    // withMember has returned, so the transaction is committed: safe to announce.
+
     try {
       messageEvents.emit('created', message)
     } catch (error) {
@@ -117,8 +112,6 @@ export default class MessageService {
     return message
   }
 
-  // withMember locks the channel, rejects expired channels and non-members,
-  // so the message and last_message_at commit together or not at all.
   private insert(channelId: number, senderId: number, body: string): Promise<MessageDto> {
     return this.channels.withMember(channelId, senderId, async (trx) => {
       const createdAt = this.now().toJSDate()
@@ -128,7 +121,6 @@ export default class MessageService {
         .returning('id')
       const id = Number(typeof inserted === 'object' ? inserted.id : inserted)
 
-      // Only current channel members can be mentioned; mentioning yourself is ignored.
       const nicknames = mentionedNicknames(body)
       const mentioned: { id: number }[] = nicknames.length
         ? await trx

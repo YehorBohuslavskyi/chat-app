@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sideby - Final project documentation</title>
+<style>
+@page { size: A4; margin: 15mm 16mm 17mm; }
+@page model { size: A3 landscape; margin: 14mm; }
+* { box-sizing: border-box; }
+body { margin: 0; color: #23372f; font: 10pt/1.35 Arial, sans-serif; background: #e8ece6; }
+main { max-width: 210mm; margin: 20px auto; }
+section { background: white; padding: 14mm 16mm; margin: 16px 0; break-before: page; }
+section:first-child { break-before: auto; }
+h1 { font-size: 40pt; line-height: 1.05; margin: 16mm 0 7mm; letter-spacing: -1.6pt; }
+h2 { font-size: 21pt; line-height: 1.15; margin: 2mm 0 6mm; letter-spacing: -.5pt; }
+h3 { font-size: 12pt; margin: 4mm 0 1.5mm; }
+p { margin: 2.5mm 0; }
+a { color: #315ee8; overflow-wrap: anywhere; }
+code, pre { font-family: Consolas, monospace; font-size: 9pt; }
+code { overflow-wrap: anywhere; }
+pre { padding: 2.5mm 4mm; background: #f0f4ee; border-left: 3px solid #9fb067; white-space: pre-wrap; line-height: 1.3; margin: 2.5mm 0 3mm; }
+ul, ol { margin: 2mm 0; padding-left: 6mm; }
+li { margin: 1.4mm 0; }
+table { width: 100%; border-collapse: collapse; font-size: 8.8pt; line-height:1.3; margin: 3mm 0; }
+th { text-align: left; background: #20332d; color: white; font-weight: 600; }
+th, td { padding: 2mm 2.6mm; border-bottom: 1px solid #dfe5dc; vertical-align: top; }
+tr { break-inside: avoid; }
+.eyebrow { color: #587067; font-size: 9pt; text-transform: uppercase; letter-spacing: 1.5pt; margin-bottom: 6mm; }
+.subtitle { font-size: 19pt; color: #587067; max-width: 145mm; line-height: 1.3; }
+.cover { min-height: 245mm; display: flex; flex-direction: column; }
+.cover .brand { display: inline-block; font-size: 18pt; font-weight: 700; border-bottom: 5px solid #d9ef8b; padding-bottom: 3mm; width: fit-content; }
+.cover .details { margin-top: auto; border-top: 1px solid #c7d3c7; padding-top: 5mm; }
+.lead { font-size: 12pt; }
+.note { background: #f0f4ee; border-left: 3px solid #9fb067; padding: 3mm 4mm; }
+.small { font-size: 9pt; color: #536a60; }
+.diagram { width: 100%; display: block; margin: 4mm auto; }
+.diagram.short { max-height: 81mm; object-fit: contain; }
+.model { page: model; max-width: none; }
+.model .diagram { width: 100%; height: 210mm; max-height: 210mm; object-fit: contain; }
+figure { margin: 5mm 0 7mm; break-inside: avoid; text-align: center; }
+figure img { display: block; max-width: 100%; max-height: 98mm; width: auto; margin: auto; border: 1px solid #d9e1d6; }
+figcaption { font-size: 9pt; line-height: 1.35; color: #536a60; margin: 2mm 0 0; text-align: left; }
+figure.mobile img { max-height: 176mm; }
+.command-table td:first-child { width: 38%; }
+.compact { font-size: 9.5pt; }
+.references li { margin-bottom: 3mm; }
+.quick-start { font-size: 9.8pt; }
+.decisions th, .decisions td { padding-top: 1.5mm; padding-bottom: 1.5mm; }
+.verification { font-size: 9.8pt; }
+@media print {
+  body { background: white; }
+  main { margin: 0; max-width: none; }
+  section { padding: 0; margin: 0; }
+  .cover { min-height: 250mm; }
+  a { text-decoration: none; }
+  pre, th, .note { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
+</style>
+</head>
+<body><main>
+<section class="cover">
+  <div class="brand">sideby</div>
+  <p class="eyebrow" style="margin-top:18mm">Semester project / Phase 2 / 6 December 2026</p>
+  <h1>A common room<br>for conversation.</h1>
+  <p class="subtitle">An IRC-style progressive web application with public and private channels.</p>
+  <p class="lead" style="margin-top:10mm">Final project documentation</p>
+  <p>Quasar and Vue frontend. AdonisJS backend. Relational storage. Live messages, presence, notifications and shared drafts.</p>
+  <div class="details">
+    <p><strong>Authors, as recorded in Git:</strong> Yehor Bohuslavskyi and axel407</p>
+    <p><strong>Repository:</strong> <a href="https://github.com/YehorBohuslavskyi/chat-app">github.com/YehorBohuslavskyi/chat-app</a></p>
+    <p><strong>Verification date:</strong> 5 December 2026</p>
+    <p class="small">The archive contains both application sources, seven database migrations, this report, diagram assets, seven application screenshots and repo.txt. No installed dependencies, local credentials or database files are included.</p>
+  </div>
+</section>
+
+<section>
+  <p class="eyebrow">01 / Assignment</p>
+  <h2>Scope and required behaviour</h2>
+  <p>The assignment is to build a responsive Single Page Application and then a Progressive Web Application for text communication in the style of IRC or Slack. The required base technologies are Quasar, AdonisJS and a relational database. Additional supporting libraries are permitted.</p>
+  <table>
+    <tr><th>Case</th><th>Required behaviour implemented by Sideby</th></tr>
+    <tr><td>UC1 / Accounts</td><td>Registration, login and logout. Accounts have first name, last name, unique nickname and email. Passwords are hashed; logout revokes the access token.</td></tr>
+    <tr><td>UC2 / Channels</td><td>List only joined channels. Invitations are highlighted and sorted first until opened. Users can create and leave channels through the UI; administrators can delete them. Removal and deletion update membership lists. Public and private types are supported. The creator is the administrator. More than 30 days without a message expires the channel and frees its name.</td></tr>
+    <tr><td>UC3 / Command line</td><td>A fixed composer sends messages and commands, including when there are no channels yet. Sending a message requires channel membership.</td></tr>
+    <tr><td>UC4 / Joining</td><td><code>/join channelName [private]</code> creates a missing channel. Any user can join a public channel. An existing private channel requires an invitation. Channel names are unique.</td></tr>
+    <tr><td>UC5 / Membership</td><td>Only a private channel's administrator can use <code>/invite nickname</code> and <code>/revoke nickname</code>. Public channel members can invite and use <code>/kick nickname</code>. Three distinct members' votes create a permanent ban. An administrator can ban immediately and restore access by inviting. <code>/quit</code> deletes an administrator's channel. <code>/cancel</code> leaves a channel, deleting it if the administrator leaves.</td></tr>
+    <tr><td>UC6 / Mentions</td><td><code>@nickname</code> addresses current channel members. Stored recipient IDs determine highlighting in the recipient's message list.</td></tr>
+    <tr><td>UC7 / History</td><td>Complete persisted history with cursor-based infinite scrolling, older-page loading and automatic catch-up after reconnecting.</td></tr>
+    <tr><td>UC8 / Notifications</td><td>New messages request a browser notification only when the app is hidden. Each notification includes its sender and a message preview. Users can choose all messages or mentions only.</td></tr>
+    <tr><td>UC9 / Status</td><td>Online, Do not disturb and Offline are selectable and visible to other users. DND suppresses notifications. Offline pauses live messages; returning online refreshes channels and missed history.</td></tr>
+    <tr><td>UC10 / Members</td><td><code>/list</code> and the member button show a member-only list with current presence.</td></tr>
+    <tr><td>UC11 / Drafts</td><td>The active channel shows who is typing. Clicking a nickname reveals the unsent draft; every edit updates the preview live. Clearing, sending, leaving, disconnecting or going offline removes the draft.</td></tr>
+  </table>
+  <p class="small">Both authors must contribute substantially, review each other's work and understand the entire codebase. External material must be cited in source comments. Code generated with assistance must be explainable by both authors.</p>
+</section>
+
+<section class="quick-start">
+  <p class="eyebrow">02 / Localhost quick start</p>
+  <h2>Install and run FE and BE</h2>
+  <p><strong>Prerequisites:</strong> Node.js 24 LTS and npm. The verification environment used Node.js 24.13.1 and npm 11.8.0. Use a current Chromium browser for PWA and notification checks. Installation requires access to the npm registry. A native build toolchain may be needed if better-sqlite3 has no prebuilt binary for the operating system.</p>
+  <h3>1. Extract the archive and install dependencies</h3>
+  <p>Open a terminal in the extracted <code>sideby</code> folder containing the root <code>package.json</code>.</p>
+  <pre>npm run install:all</pre>
+  <p>This runs <code>npm ci</code> in the root, backend and frontend using the three committed lockfiles. Do not copy node_modules from another computer.</p>
+  <h3>2. Create the backend environment file</h3>
+  <p>PowerShell:</p>
+  <pre>Copy-Item backend/.env.example backend/.env
+cd backend
+node ace generate:key
+node ace migration:run
+cd ..</pre>
+  <p>macOS or Linux: use <code>cp backend/.env.example backend/.env</code> for the first command; the remaining commands are identical. Generate a new APP_KEY for the local installation.</p>
+  <p>The example uses <strong>SQLite</strong> with <code>DB_CONNECTION=sqlite</code>. No separate database server, hosted account or database password is required. Lucid creates <code>backend/tmp/db.sqlite3</code> and applies all seven migrations. The other DB fields remain in the example because they are required configuration fields for optional PostgreSQL.</p>
+  <h3>3. Start both applications</h3>
+  <pre>npm run dev</pre>
+  <table>
+    <tr><th>Service</th><th>Local address</th><th>Purpose</th></tr>
+    <tr><td>Frontend</td><td><a href="http://localhost:9000">http://localhost:9000</a></td><td>Quasar development UI</td></tr>
+    <tr><td>Backend</td><td><a href="http://localhost:3333">http://localhost:3333</a></td><td>AdonisJS API and Socket.IO</td></tr>
+  </table>
+  <p>The frontend proxies <code>/api</code> and <code>/socket.io</code> to port 3333. Use the frontend address in the browser. To run separate terminals, use <code>npm run dev:back</code> and <code>npm run dev:front</code> from the project root. Stop a server with Ctrl+C.</p>
+  <h3>4. Create accounts and a channel</h3>
+  <p>Open Create an account and fill in all fields. There are <strong>no required seeders or default accounts</strong>. After registering, enter <code>/join general</code> in the composer, or use Create channel. Register another account in a private browser window, then enter <code>/join general</code> there to test live conversation.</p>
+  <p class="note">Database migrations are required before the backend is started. The submitted archive deliberately contains no .env file or existing database. Keep backend/.env private.</p>
+</section>
+
+<section>
+  <p class="eyebrow">03 / Database options and PWA</p>
+  <h2>Optional PostgreSQL and installation</h2>
+  <h3>Use local PostgreSQL instead of SQLite</h3>
+  <p>Install PostgreSQL and start its service. In an administrative SQL session, create a dedicated local role and empty database:</p>
+  <pre>CREATE ROLE sideby WITH LOGIN PASSWORD 'choose-a-local-password';
+CREATE DATABASE sideby OWNER sideby;</pre>
+  <p>Change these values in <code>backend/.env</code>, keeping the generated APP_KEY and other settings:</p>
+  <pre>DB_CONNECTION=postgres
+DB_HOST=localhost
+DB_PORT=5432
+DB_USER=sideby
+DB_PASSWORD=choose-a-local-password
+DB_DATABASE=sideby
+DB_SSL=false</pre>
+  <p>Run <code>node ace migration:run</code> from <code>backend</code>, then start the application. The selected database is independent of the SQLite file. The migrations support plain PostgreSQL without Supabase-specific roles. On Supabase, public API roles are revoked only if present and row-level security is enabled. For hosted TLS, set <code>DB_SSL=true</code>; set <code>DB_SSL_CA_PATH</code> only if the certificate chain needs an explicit CA file.</p>
+  <p class="small">SQLite was verified at runtime. PostgreSQL runtime concurrency remains unverified because this execution environment refused PostgreSQL's local TCP listening socket. This report does not claim that a PostgreSQL or Supabase runtime test passed.</p>
+  <h3>Configuration reference</h3>
+  <table>
+    <tr><th>Setting</th><th>Purpose</th></tr>
+    <tr><td>HOST, PORT, APP_URL</td><td>Backend binding and public URL. Keep localhost, 3333 and http://localhost:3333 for the standard local proxies.</td></tr>
+    <tr><td>APP_KEY</td><td>Locally generated application secret. Keep it in backend/.env; never put it in frontend configuration.</td></tr>
+    <tr><td>DB_CONNECTION</td><td>Select sqlite or postgres. The automated test suite always uses its separate SQLite test database.</td></tr>
+    <tr><td>CORS_ORIGIN</td><td>Optional comma-separated allowed frontend origins when the browser connects directly to a different API origin.</td></tr>
+    <tr><td>SIDEBY_API_BASE_URL and SIDEBY_SOCKET_URL</td><td>Optional frontend build-time API and socket URLs. Defaults use the same-origin proxy. Change them before building if deploying the frontend and API separately.</td></tr>
+  </table>
+  <p>No hosted database is required for the default submission demonstration. Both database adapters use the same Lucid migration files and domain services.</p>
+</section>
+
+<section>
+  <p class="eyebrow">03 / Production preview and troubleshooting</p>
+  <h2>Run and install the PWA</h2>
+  <h3>Build and preview the installable application</h3>
+  <p>The service worker is registered only in production builds. Leave the backend running. Stop the frontend development server first so port 9000 is available.</p>
+  <pre>npm run build --prefix frontend
+npm run preview</pre>
+  <p>Open <code>http://localhost:9000</code>. The preview server serves <code>frontend/dist/spa</code> and proxies API and WebSocket requests. Wait for the worker to activate, then reload once. In Chrome or Edge, use the browser's Install app action. This action depends on browser support and platform policy.</p>
+  <p>The worker caches the public application shell, icons, scripts, styles and fonts. It does not cache tokens, API responses, messages or socket traffic. With the network disconnected, the shell can load; authentication and communication still require the backend. The user-selected Offline status is a separate feature that pauses live delivery while connected.</p>
+  <h3>Common setup issues</h3>
+  <table>
+    <tr><th>Symptom</th><th>Resolution</th></tr>
+    <tr><td>APP_KEY validation error</td><td>Copy the example to backend/.env and run <code>node ace generate:key</code> from backend.</td></tr>
+    <tr><td>Missing table</td><td>Run migrations against the selected database before starting the API.</td></tr>
+    <tr><td>API unavailable or 502</td><td>Start backend on port 3333. Keep the example's localhost host and port for the default proxies.</td></tr>
+    <tr><td>Port already in use</td><td>Stop the previous dev or preview server. Use the exact frontend address printed by Quasar.</td></tr>
+    <tr><td>No notification banner</td><td>Allow site notifications, select Online, switch to another tab and check the operating system's notification settings. The profile menu also has a notification test.</td></tr>
+    <tr><td>Old installed version</td><td>Close all installed app windows and reopen, or clear this localhost site's service worker and cache in developer tools.</td></tr>
+  </table>
+  <h3>Corrections made during final review</h3>
+  <ul>
+    <li>Removed explanatory source comments while preserving citations, compiler/framework directives, required decorators and the service-worker build marker.</li>
+    <li>Replaced hosted database values in the example with local SQLite. PostgreSQL TLS is explicit and role revocation tolerates missing Supabase roles.</li>
+    <li>Create the SQLite temporary directory automatically before migrations in an extracted copy.</li>
+    <li>Kept the composer available before the first channel is joined, with a useful error for messages sent without a channel.</li>
+    <li>Removed generic notification burst summaries so each message retains its sender and preview.</li>
+    <li>Removed unused non-web Quasar target configuration and fixed the frontend port at 9000.</li>
+  </ul>
+</section>
+
+<section>
+  <p class="eyebrow">04 / Architecture</p>
+  <h2>Application structure and live delivery</h2>
+  <img class="diagram short" src="diagrams/architecture.svg" alt="Architecture showing the browser, AdonisJS backend, relational database and PWA browser services">
+  <p>The Vue interface uses Quasar components and Pinia stores. HTTP controllers validate requests and call channel or message services. The same services enforce permissions for UI operations and slash commands. The backend attaches Socket.IO to its existing HTTP server. The browser never connects directly to the database.</p>
+  <img class="diagram short" src="diagrams/message-delivery.svg" alt="Message sequence from sender through database commit to member browser and reconnect catch-up">
+  <p>Writes are committed before events are emitted. Channel changes and message writes acquire the channel lock first. Socket rooms come from committed membership; clients cannot subscribe themselves to arbitrary channels. Leaving, banning, revoking and deleting remove live access immediately. Logout closes the sockets authenticated by the revoked token.</p>
+  <p>History uses message IDs as cursors. Each initial or older read returns a bounded page using the <code>(channel_id, id)</code> index. Live events are merged immediately but do not advance the history-confirmed cursor. Reconnect and return from Offline fetch all newer pages, sort by ID and deduplicate, closing gaps without offset pagination.</p>
+</section>
+
+<section class="model">
+  <p class="eyebrow">05 / Physical data model</p>
+  <h2>Tables, keys and relationships</h2>
+  <p>The diagram represents the final schema created by the seven migrations. It was checked against SQLite's table and foreign-key metadata. A full-size SVG, JPEG, SQL schema and metadata JSON are included in <code>docs/diagrams</code>. Framework migration bookkeeping tables are omitted.</p>
+  <img class="diagram" src="diagrams/physical-data-model.svg" alt="Physical database model showing users, access tokens, channels, memberships, messages, mentions, bans and kick votes with keys and relationships">
+</section>
+
+<section class="decisions">
+  <p class="eyebrow">06 / Model evolution and design decisions</p>
+  <h2>From the logical model to migrations</h2>
+  <p>The Phase 1 logical UML model is preserved in <code>data_model/logical_data_model.jpg</code>. The original PNG is retained as its source. The physical model keeps users, channels, membership, messages, mentions, bans and kick votes. Transient drafts and effective connection presence are intentionally not database entities.</p>
+  <table>
+    <tr><th>Physical detail or change</th><th>Reason</th></tr>
+    <tr><td>Structured first_name and last_name; full_name retained</td><td>The Adonis starter initially stored full_name. An additive migration preserves existing accounts, assigns unique legacy nicknames and adds the structured fields required by registration.</td></tr>
+    <tr><td>auth_access_tokens</td><td>Uses the framework's token provider schema, including token hash, abilities, expiry and last use. Plain tokens are returned only to the client that authenticates.</td></tr>
+    <tr><td>Composite membership, ban, vote and mention keys</td><td>Prevent duplicate memberships, bans, recipients and votes by one voter for the same target in the same channel.</td></tr>
+    <tr><td>invited_at and invitation_seen</td><td>An invitation immediately grants membership. Its channel is highlighted and sorted before ordinary channels until opened.</td></tr>
+    <tr><td>last_message_at index</td><td>Supports inactivity expiry. Creation initializes the timestamp; only a new message refreshes it. Exactly 30 days is retained, while a strictly older channel expires.</td></tr>
+    <tr><td>message_mentions table and history index</td><td>Stored user IDs keep notifications and highlighting consistent. A channel-and-ID index supports efficient older and catch-up queries.</td></tr>
+    <tr><td>users.status and notification_mode</td><td>Persist the selected status and notification preference between sessions. Check constraints restrict the allowed values.</td></tr>
+    <tr><td>Channel dependency cascade</td><td>Deletion removes memberships, bans, votes, messages and their mentions, allowing a clean new channel with the same name.</td></tr>
+  </table>
+  <h3>Supporting libraries and choices</h3>
+  <table>
+    <tr><th>Library or approach</th><th>Purpose and justification</th></tr>
+    <tr><td>Vue, Vue Router and Pinia</td><td>Reactive components, client-side navigation and shared application state within the Quasar SPA.</td></tr>
+    <tr><td>Socket.IO and socket.io-client</td><td>Authenticated live delivery, reconnects and server-managed user/channel rooms on the existing backend port.</td></tr>
+    <tr><td>Lucid, pg, better-sqlite3 and Luxon</td><td>Migrations and transactions, optional PostgreSQL, self-contained SQLite, and consistent UTC date arithmetic.</td></tr>
+    <tr><td>Vine, Adonis Auth and scrypt</td><td>Validate incoming data, manage database-backed tokens and hash passwords through framework services.</td></tr>
+    <tr><td>Native service worker and Notification APIs</td><td>Cache only the public shell and provide persistent mobile-compatible notifications without another PWA dependency.</td></tr>
+    <tr><td>Japa, Node test runner and static tools</td><td>API/socket integration tests, frontend unit/store tests, ESLint, TypeScript, Oxfmt and Oxlint checks.</td></tr>
+    <tr><td>concurrently</td><td>Start both local development servers with one root command.</td></tr>
+  </table>
+  <p class="small">Quasar extras provide fonts and material icons. Axios, Tuyau, CORS, sessions, Shield and reflect-metadata are retained from the configured framework scaffold. No third-party library was modified. Exact versions are recorded in package-lock.json files.</p>
+</section>
+
+<section>
+  <p class="eyebrow">07 / Using the application</p>
+  <h2>Channels, commands and status</h2>
+  <p>Use the sidebar to select a channel, browse public channels or create a new public/private channel. Open Channel actions for inviting, the command guide, leaving or administrator deletion. Invitations appear first with a NEW badge. The composer stays at the bottom while history scrolls. Enter sends; Shift+Enter inserts a newline.</p>
+  <table class="command-table">
+    <tr><th>Input</th><th>Effect</th></tr>
+    <tr><td><code>/join general</code></td><td>Join the public channel or create it if missing.</td></tr>
+    <tr><td><code>/join planning private</code></td><td>Create a private channel if missing. A nonmember still needs an invitation to an existing private channel.</td></tr>
+    <tr><td><code>/invite martin</code></td><td>Add the registered nickname to the active channel. Private channels require the administrator. Only an administrator can restore a banned account.</td></tr>
+    <tr><td><code>/revoke martin</code></td><td>Private-channel administrator removes that member.</td></tr>
+    <tr><td><code>/kick martin</code></td><td>Public-channel member casts one vote. The third distinct vote bans. The administrator bans immediately. Duplicate votes do not count twice.</td></tr>
+    <tr><td><code>/list</code></td><td>Open the member panel with nicknames and presence.</td></tr>
+    <tr><td><code>/cancel</code></td><td>Leave the channel after confirmation. The administrator's departure deletes the channel for everyone.</td></tr>
+    <tr><td><code>/quit</code></td><td>Administrator deletes the channel after confirmation.</td></tr>
+    <tr><td><code>/help</code></td><td>Show the built-in command guide.</td></tr>
+    <tr><td><code>@martin Please review this.</code></td><td>Send a message addressed to a current member. Mentions are matched to saved user IDs. Self-mentions are ignored.</td></tr>
+  </table>
+  <h3>Status and notifications</h3>
+  <p>The profile menu selects Online, Do not disturb or Offline. Presence reflects the selected status while at least one authenticated socket is open. Closing the final tab makes the account appear offline to other members. DND still receives messages but suppresses notifications. Offline leaves channel delivery rooms and withdraws drafts; returning online reconciles channels and message history.</p>
+  <p>Open Notifications in the profile menu to choose all new messages or mentions only. Allow the browser's notification permission, then switch away from the app. Each qualifying new message requests its own notification with sender and preview. Catch-up history intentionally does not generate a backlog of notifications.</p>
+  <h3>Live drafts and privacy</h3>
+  <p>A typing nickname appears above the composer. Click it to see the author's draft before it is sent. Drafts are shared only with current channel members, excluded from persistent storage, cleared when sent or withdrawn, and expire after 30 seconds without an edit. All authors should understand that typing is visible to other members under this assignment's rules.</p>
+</section>
+
+<section>
+  <p class="eyebrow">08 / Application screenshots</p>
+  <h2>Getting into the conversation</h2>
+  <figure><img src="screenshots/01-sign-in.png" alt="Sideby sign-in screen"><figcaption><strong>1. Sign in.</strong> The account screen provides email/password login and a route to registration.</figcaption></figure>
+  <figure><img src="screenshots/02-register.png" alt="Sideby registration screen with names, nickname, email and passwords"><figcaption><strong>2. Create an account.</strong> Registration collects the required profile fields and confirms the password.</figcaption></figure>
+</section>
+
+<section>
+  <p class="eyebrow">09 / Application screenshots</p>
+  <h2>A shared workspace</h2>
+  <figure><img src="screenshots/03-workspace-members.png" alt="Chat workspace with channels, messages, an addressed message and member list"><figcaption><strong>3. Channel and members.</strong> The sidebar, message history, recipient highlighting and presence panel are visible together.</figcaption></figure>
+  <figure><img src="screenshots/04-live-draft.png" alt="Live draft preview shown above the fixed message composer"><figcaption><strong>4. Live draft preview.</strong> Clicking a typing nickname reveals the message as the other member edits it.</figcaption></figure>
+</section>
+
+<section>
+  <p class="eyebrow">10 / Application screenshots</p>
+  <h2>Organising and staying informed</h2>
+  <figure><img src="screenshots/05-create-channel.png" alt="Dialog for creating a public or private channel"><figcaption><strong>5. Create a channel.</strong> The dialog supports a unique name, description and public/private choice.</figcaption></figure>
+  <figure><img src="screenshots/06-notifications.png" alt="Notification settings with all messages and mentions-only choices"><figcaption><strong>6. Notification settings.</strong> Account preferences and browser notification permissions are managed from the profile menu.</figcaption></figure>
+</section>
+
+<section>
+  <p class="eyebrow">11 / Application screenshots</p>
+  <h2>Conversation on a small screen</h2>
+  <figure class="mobile"><img src="screenshots/07-mobile-chat.png" alt="Responsive chat at a mobile viewport of 390 by 844 pixels"><figcaption><strong>7. Mobile chat.</strong> At 390 x 844 pixels, channel navigation moves behind the menu and the message composer remains accessible without horizontal page overflow.</figcaption></figure>
+  <p class="small">These screenshots were captured from the running production frontend connected to the local AdonisJS backend and SQLite database. The sample accounts and messages were created for verification and are not required seed data.</p>
+</section>
+
+<section class="verification">
+  <p class="eyebrow">12 / Verification and review</p>
+  <h2>Checks, evidence and remaining limits</h2>
+  <table>
+    <tr><th>Check</th><th>Result and scope</th></tr>
+    <tr><td>Backend automated tests</td><td>38 tests passed. Covers accounts, authorization, channel rules, invitations, three-vote and administrator bans, expiry boundary, cascading deletion, history, mentions, real Socket.IO delivery, status, presence and drafts. Runs against an isolated SQLite test database.</td></tr>
+    <tr><td>Frontend automated tests</td><td>29 tests passed. Covers API/session mapping, stale response protection, cursor merge/catch-up, notification rules and one notification per burst message, sockets, store races, draft order, PWA shell generation and icons.</td></tr>
+    <tr><td>Static checks</td><td>Backend ESLint and TypeScript checks; frontend Oxfmt and Oxlint checks. The final validation record is in verification.json.</td></tr>
+    <tr><td>Production builds</td><td>AdonisJS build and Quasar SPA build with a generated versioned PWA service worker.</td></tr>
+    <tr><td>Browser verification</td><td>27 browser checks passed. Real sessions exercised account forms, joining, private channel creation/deletion, live messages, mentions, members, drafts, notifications, status/catch-up, removal/restoration, reload, logout, mobile layout, the production worker and paged infinite scrolling.</td></tr>
+    <tr><td>Notification verification</td><td>Native notification API requests were observed with sender and preview. Hidden/visible, DND and mentions-only suppression were checked. Actual operating-system banner appearance requires a visible-browser check.</td></tr>
+    <tr><td>PWA verification</td><td>Manifest and 192/512 icons present; production worker controls the page; public shell loads with the network disabled; private endpoints are not cached. The operating system's app installation prompt remains a manual check.</td></tr>
+    <tr><td>Fresh localhost setup</td><td>A copied example environment, new APP_KEY and empty SQLite file successfully applied all seven migrations and created eight application tables. This smoke check reused installed dependencies; npm downloads were not repeated.</td></tr>
+  </table>
+  <h3>Repeat the automated checks from the project root</h3>
+  <pre>npm test
+npm run check
+npm run build</pre>
+  <p>Tests use <code>backend/tmp/test.sqlite3</code> and migrate/revert that isolated schema. They do not use a hosted database. Do not run multiple backend suites against that same test file at once.</p>
+  <p class="note">Runtime limits: the backend is designed for one process; socket rooms, effective presence and live drafts are in memory. PostgreSQL concurrency, operating-system notification banners, the native installation prompt and public GitHub visibility are not claimed as verified by this review.</p>
+</section>
+
+<section>
+  <p class="eyebrow">13 / Submission and authorship</p>
+  <h2>Deliverables and coursework checkpoints</h2>
+  <table>
+    <tr><th>Checkpoint</th><th>Evidence or action</th></tr>
+    <tr><td>Phase 1 / 18 October, 23:59 / 12 points</td><td>Clickable Quasar prototype remains available through the optional demo adapter. The UML logical model is included as JPEG. An existing source file cannot prove that the earlier AIS submission was made on time.</td></tr>
+    <tr><td>Week 9 progress / 5 points</td><td>The first six use cases are implemented and covered by the final review. Prior in-class demonstration and its grade must be confirmed from course records.</td></tr>
+    <tr><td>Phase 2 / 6 December, 23:59 / 30 points</td><td>Submit the source ZIP, documentation and repo.txt to AIS. This archive contains those deliverables and excludes npm-installed frameworks and libraries.</td></tr>
+    <tr><td>Final presentation / week 13</td><td>Both authors must demonstrate the working application and be able to explain any part of the solution. Presentation scheduling is handled with the instructor.</td></tr>
+    <tr><td>Repository and review history</td><td>Local Git history records substantive contributions by Yehor Bohuslavskyi and axel407. Existing history is preserved. Public repository access, current remote content and review records must be checked by the authors.</td></tr>
+  </table>
+  <h3>Build the submission archive</h3>
+  <pre>npm run package</pre>
+  <p>The output is <code>submission/sideby-phase-2.zip</code>. Its root folder is <code>sideby</code>. The packaging script requires the documentation, at least five screenshots and a valid GitHub link in repo.txt. It omits node_modules, .git, builds, caches, temporary files, local environment files, databases, logs and Markdown files.</p>
+  <h3>Before uploading to AIS</h3>
+  <ol>
+    <li>Open the public repository URL in a signed-out browser and confirm the final sources and both authors' contributions are available. Commit and push the reviewed changes using the team's normal workflow.</li>
+    <li>In a visible browser, allow notifications, hide the app, send a message from another account and check the OS banner. Test the production build's Install app action.</li>
+    <li>If presenting PostgreSQL rather than the verified SQLite setup, apply all migrations to a fresh local database and repeat multi-user messaging and concurrent channel operations there.</li>
+    <li>Confirm that the author identities match the course roster and agree which one author will upload the archive. One team submission is required.</li>
+    <li>Upload the ZIP in AIS by the deadline, reopen the uploaded file and retain the submission receipt.</li>
+  </ol>
+  <p class="small">The assignment allows a maximum three-day delay, with 25% of the original maximum deducted per day. Missing a required project part fails the course conditions. Previous submissions, balanced individual effort, authorship and understanding cannot be certified from automated tests alone.</p>
+  <h3>Code areas both authors should be able to explain</h3>
+  <p><code>backend/app/services/channel_service.ts</code>: transactions, administrator rules, votes and expiry. <code>message_service.ts</code>: history queries, mentions and commit order. <code>realtime.ts</code>: authentication, rooms, presence and draft lifetime. Frontend stores: session lifecycle, membership invalidation, confirmed history cursors and notification guards. PWA scripts: shell-only caching and notification navigation.</p>
+</section>
+
+<section>
+  <p class="eyebrow">14 / Technical references</p>
+  <h2>Frameworks and referenced APIs</h2>
+  <p>These are the technical references for the framework integrations and browser APIs. Attribution comments associated with external material remain in the source code as required by the assignment.</p>
+  <ol class="references">
+    <li>Quasar documentation. Components, configuration and application visibility.<br><a href="https://quasar.dev/">https://quasar.dev/</a><br><a href="https://quasar.dev/quasar-plugins/app-visibility/">https://quasar.dev/quasar-plugins/app-visibility/</a><br><a href="https://quasar.dev/quasar-cli-vite/quasar-config-file/#htmlvariables">https://quasar.dev/quasar-cli-vite/quasar-config-file/#htmlvariables</a></li>
+    <li>AdonisJS, Lucid and authentication documentation. Application lifecycle, validation, migrations and access tokens.<br><a href="https://docs.adonisjs.com/">https://docs.adonisjs.com/</a><br><a href="https://lucid.adonisjs.com/">https://lucid.adonisjs.com/</a></li>
+    <li>Vue, Vue Router and Pinia documentation. Component reactivity, navigation and stores.<br><a href="https://vuejs.org/guide/">https://vuejs.org/guide/</a><br><a href="https://router.vuejs.org/">https://router.vuejs.org/</a><br><a href="https://pinia.vuejs.org/">https://pinia.vuejs.org/</a></li>
+    <li>Socket.IO documentation. Client connection and server-side rooms.<br><a href="https://socket.io/docs/v4/">https://socket.io/docs/v4/</a></li>
+    <li>MDN Web Docs. Service worker registration, caching and notification navigation.<br><a href="https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API">https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API</a><br><a href="https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Caching">https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Caching</a><br><a href="https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerRegistration/showNotification">https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerRegistration/showNotification</a><br><a href="https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerGlobalScope/notificationclick_event">https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerGlobalScope/notificationclick_event</a></li>
+    <li>Supabase documentation. PostgreSQL connections and protection from public API roles.<br><a href="https://supabase.com/docs/guides/database/connecting-to-postgres">https://supabase.com/docs/guides/database/connecting-to-postgres</a><br><a href="https://supabase.com/docs/guides/database/secure-data">https://supabase.com/docs/guides/database/secure-data</a></li>
+    <li>Node.js documentation. Local HTTP proxy, filesystem operations and ZIP compression utilities.<br><a href="https://nodejs.org/docs/latest-v24.x/api/http.html">https://nodejs.org/docs/latest-v24.x/api/http.html</a><br><a href="https://nodejs.org/docs/latest-v24.x/api/zlib.html">https://nodejs.org/docs/latest-v24.x/api/zlib.html</a></li>
+  </ol>
+  <p class="small">The project does not include modified npm libraries. Package metadata and lockfiles retain the dependency versions and licensing information. Generated framework registries and their required type references are preserved.</p>
+</section>
+</main></body>
+</html>
